@@ -659,6 +659,16 @@ run "module_wiring_and_outputs" {
     error_message = "Worker and API error alarms must be distinct"
   }
 
+  assert {
+    condition     = module.candidates_dlq_depth_alarm.alarm_name == "incidentlens-dev-incident-candidates-dlq-depth"
+    error_message = "DLQ depth alarm name must follow the candidates DLQ name"
+  }
+
+  assert {
+    condition     = output.candidates_dlq_depth_alarm_name == "incidentlens-dev-incident-candidates-dlq-depth"
+    error_message = "Output candidates_dlq_depth_alarm_name must be exposed"
+  }
+
   # API Lambda DynamoDB env/IAM contract remains unchanged.
   assert {
     condition     = module.lambda.environment_variables["INCIDENT_REPOSITORY"] == "dynamodb"
