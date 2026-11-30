@@ -6,8 +6,10 @@ export { mapIncidentToNotificationInput } from './map-incident-to-notification-i
 export {
   buildIncidentNotificationMessage,
   NOTIFICATION_SUBJECT_MAX_LENGTH,
+  type BuildIncidentNotificationMessageOptions,
   type IncidentNotificationMessage,
 } from './build-incident-notification-message.js';
+export { buildIncidentConsoleUrl } from './incident-console-url.js';
 export {
   FakeIncidentNotifier,
   NoopIncidentNotifier,

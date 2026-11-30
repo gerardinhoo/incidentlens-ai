@@ -18,6 +18,8 @@ export interface SnsIncidentNotifierOptions {
   client?: SnsClientLike;
   region?: string;
   clientConfig?: SNSClientConfig;
+  /** CloudFront SPA origin for /incidents/:id in the email body (US-060). */
+  publicUiBaseUrl?: string;
 }
 
 /**
@@ -27,6 +29,7 @@ export interface SnsIncidentNotifierOptions {
 export class SnsIncidentNotifier implements IncidentNotifier {
   private readonly topicArn: string;
   private readonly client: SnsClientLike;
+  private readonly publicUiBaseUrl: string | undefined;
 
   constructor(options: SnsIncidentNotifierOptions) {
     const topicArn = options.topicArn?.trim();
@@ -42,10 +45,16 @@ export class SnsIncidentNotifier implements IncidentNotifier {
         region: options.region?.trim() || process.env.AWS_REGION || 'us-east-1',
         ...options.clientConfig,
       });
+    this.publicUiBaseUrl = options.publicUiBaseUrl?.trim() || undefined;
   }
 
   async notify(input: IncidentNotificationInput): Promise<void> {
-    const { subject, body } = buildIncidentNotificationMessage(input);
+    const { subject, body } = buildIncidentNotificationMessage(
+      input,
+      this.publicUiBaseUrl === undefined
+        ? {}
+        : { publicUiBaseUrl: this.publicUiBaseUrl },
+    );
 
     try {
       await this.client.send(

@@ -18,6 +18,8 @@ export interface ProcessorConfig {
   incidentNotifier: IncidentNotifierMode;
   /** SNS topic ARN. Required when incidentNotifier=sns. */
   snsIncidentTopicArn?: string;
+  /** Public SPA origin (CloudFront). Optional; emails omit the console link when unset. */
+  publicUiBaseUrl?: string;
 }
 
 const ALLOWED_LOG_LEVELS = new Set([
@@ -125,6 +127,11 @@ export function loadProcessorConfig(
     throw new Error(
       'SNS_INCIDENT_TOPIC_ARN is required when INCIDENT_NOTIFIER=sns',
     );
+  }
+
+  const publicUiBaseUrl = readOptional(env, 'PUBLIC_UI_BASE_URL');
+  if (publicUiBaseUrl) {
+    config.publicUiBaseUrl = publicUiBaseUrl;
   }
 
   return config;

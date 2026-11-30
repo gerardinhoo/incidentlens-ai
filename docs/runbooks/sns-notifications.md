@@ -61,6 +61,7 @@ Disable in CI with repository variable `ENABLE_INCIDENT_NOTIFICATION_VERIFY=fals
 | No email received           | Unconfirmed sub, spam folder, or severity not eligible     |
 | AccessDenied on Publish     | Processor role missing `sns:Publish` on exact topic ARN    |
 | Wrong topic ARN             | Check `SNS_INCIDENT_TOPIC_ARN` on processor Lambda         |
+| Email has no console link   | Check `PUBLIC_UI_BASE_URL` on the processor Lambda         |
 | notificationsSent remains 0 | Check logs: skipped severity, notifier=`none`, or failures |
 | Severity not eligible       | Only high/critical notify (low/medium skip)                |
 | Duplicate event skipped     | Expected — redelivery must not re-notify                   |

@@ -38,6 +38,23 @@ describe('SnsIncidentNotifier', () => {
     expect(command.input.Subject).toContain('[IncidentLens][HIGH]');
     expect(command.input.Message).toContain('inc-1');
     expect(command.input.Message).toContain('Summary');
+    expect(command.input.Message).not.toContain('Open in IncidentLens:');
+  });
+
+  it('includes the CloudFront incident URL when publicUiBaseUrl is set', async () => {
+    const send = vi.fn().mockResolvedValue({ MessageId: 'msg-1' });
+    const notifier = new SnsIncidentNotifier({
+      topicArn: 'arn:aws:sns:us-east-1:123456789012:incidentlens-dev-incidents',
+      client: { send },
+      publicUiBaseUrl: 'https://d111111abcdef8.cloudfront.net',
+    });
+
+    await notifier.notify(input);
+
+    const command = send.mock.calls[0]![0] as PublishCommand;
+    expect(command.input.Message).toContain(
+      'https://d111111abcdef8.cloudfront.net/incidents/inc-1',
+    );
   });
 
   it('surfaces SDK errors as safe IncidentNotificationError', async () => {

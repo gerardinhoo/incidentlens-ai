@@ -68,6 +68,35 @@ describe('buildIncidentNotificationMessage', () => {
     expect(combined).not.toContain('prompt');
   });
 
+  it('appends an IncidentLens console URL when a public UI base is set', () => {
+    const withAnalysis = buildIncidentNotificationMessage(
+      {
+        ...baseInput,
+        analysis: {
+          summary: 'Payment queries are timing out.',
+          possibleCause: 'Pool exhaustion.',
+          recommendedActions: ['Check database CPU'],
+        },
+      },
+      { publicUiBaseUrl: 'https://d111111abcdef8.cloudfront.net' },
+    );
+    const withoutAnalysis = buildIncidentNotificationMessage(baseInput, {
+      publicUiBaseUrl: 'https://d111111abcdef8.cloudfront.net/',
+    });
+
+    const expected = 'https://d111111abcdef8.cloudfront.net/incidents/inc-123';
+    expect(withAnalysis.body).toContain('Open in IncidentLens:');
+    expect(withAnalysis.body).toContain(expected);
+    expect(withoutAnalysis.body).toContain(expected);
+    expect(withAnalysis.subject).not.toContain('cloudfront.net');
+  });
+
+  it('omits a console URL when the public UI base is unset', () => {
+    const message = buildIncidentNotificationMessage(baseInput);
+    expect(message.body).not.toContain('Open in IncidentLens:');
+    expect(message.body).not.toContain('/incidents/');
+  });
+
   it('bounds long subjects', () => {
     const message = buildIncidentNotificationMessage({
       ...baseInput,
