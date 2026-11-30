@@ -23,6 +23,7 @@ describe('createIncidentNotifier', () => {
       provider: 'sns',
       topicArn: 'arn:aws:sns:us-east-1:123456789012:incidentlens-dev-incidents',
       client: { send: vi.fn() },
+      publicUiBaseUrl: 'https://d111111abcdef8.cloudfront.net',
     });
     expect(notifier).toBeInstanceOf(SnsIncidentNotifier);
   });

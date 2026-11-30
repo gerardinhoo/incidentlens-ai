@@ -615,6 +615,16 @@ run "module_wiring_and_outputs" {
   }
 
   assert {
+    condition     = module.processor_lambda.environment_variables["PUBLIC_UI_BASE_URL"] == module.frontend.frontend_url
+    error_message = "Processor PUBLIC_UI_BASE_URL must be the CloudFront frontend URL"
+  }
+
+  assert {
+    condition     = !contains(keys(module.lambda.environment_variables), "PUBLIC_UI_BASE_URL")
+    error_message = "API Lambda must not receive PUBLIC_UI_BASE_URL"
+  }
+
+  assert {
     condition     = !contains(keys(module.lambda.environment_variables), "INCIDENT_NOTIFIER")
     error_message = "API Lambda must not receive INCIDENT_NOTIFIER"
   }

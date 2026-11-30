@@ -639,4 +639,13 @@ describe('loadProcessorConfig', () => {
     expect(config.incidentNotifier).toBe('sns');
     expect(config.snsIncidentTopicArn).toContain('incidentlens-dev-incidents');
   });
+
+  it('accepts optional PUBLIC_UI_BASE_URL', () => {
+    const config = loadProcessorConfig({
+      PUBLIC_UI_BASE_URL: 'https://d111111abcdef8.cloudfront.net',
+    });
+    expect(config.publicUiBaseUrl).toBe(
+      'https://d111111abcdef8.cloudfront.net',
+    );
+  });
 });

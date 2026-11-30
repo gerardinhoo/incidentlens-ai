@@ -43,6 +43,7 @@ fallback** from SNS to fake when publish fails.
 
 - incidentId, title, source, severity, status, createdAt
 - optional validated analysis (`summary`, `possibleCause`, `recommendedActions`)
+- optional console URL (`PUBLIC_UI_BASE_URL` + `/incidents/:id`) in the email body only
 
 Never: raw logs, metadata wholesale, prompts, Bedrock responses, credentials.
 

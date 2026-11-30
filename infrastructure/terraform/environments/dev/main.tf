@@ -217,6 +217,7 @@ module "processor_lambda" {
     # SCRUM-41 — SNS notifications after create + enrichment.
     INCIDENT_NOTIFIER      = var.incident_notifier
     SNS_INCIDENT_TOPIC_ARN = module.sns_incidents.topic_arn
+    PUBLIC_UI_BASE_URL     = module.frontend.frontend_url
   }
 
   depends_on = [

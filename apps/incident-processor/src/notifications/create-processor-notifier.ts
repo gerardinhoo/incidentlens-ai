@@ -8,12 +8,15 @@ let cachedNotifier: IncidentNotifier | undefined;
 /**
  * Resolve notifier factory config from processor env/config.
  */
-export function resolveProcessorNotifierConfig(
-  config: ProcessorConfig,
-):
+export function resolveProcessorNotifierConfig(config: ProcessorConfig):
   | { provider: 'fake' }
   | { provider: 'none' }
-  | { provider: 'sns'; topicArn: string; region: string } {
+  | {
+      provider: 'sns';
+      topicArn: string;
+      region: string;
+      publicUiBaseUrl?: string;
+    } {
   if (config.incidentNotifier === 'fake') {
     return { provider: 'fake' };
   }
@@ -28,11 +31,20 @@ export function resolveProcessorNotifierConfig(
     );
   }
 
-  return {
+  const resolved: {
+    provider: 'sns';
+    topicArn: string;
+    region: string;
+    publicUiBaseUrl?: string;
+  } = {
     provider: 'sns',
     topicArn,
     region: process.env.AWS_REGION?.trim() || 'us-east-1',
   };
+  if (config.publicUiBaseUrl !== undefined) {
+    resolved.publicUiBaseUrl = config.publicUiBaseUrl;
+  }
+  return resolved;
 }
 
 /** Cold-start cached notifier for Lambda composition. */

@@ -27,6 +27,7 @@ export type CreateIncidentNotifierConfig =
       region?: string;
       client?: SnsClientLike;
       clientConfig?: SNSClientConfig;
+      publicUiBaseUrl?: string;
     };
 
 /**
@@ -65,6 +66,9 @@ export function createIncidentNotifier(
     };
     if (config.region !== undefined) {
       options.region = config.region;
+    }
+    if (config.publicUiBaseUrl !== undefined) {
+      options.publicUiBaseUrl = config.publicUiBaseUrl;
     }
     return new SnsIncidentNotifier(options);
   }
