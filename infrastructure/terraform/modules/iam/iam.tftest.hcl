@@ -30,14 +30,24 @@ run "lambda_execution_policy_least_privilege" {
     condition = (
       strcontains(data.aws_iam_policy_document.api_lambda.json, "dynamodb:PutItem") &&
       strcontains(data.aws_iam_policy_document.api_lambda.json, "dynamodb:GetItem") &&
-      strcontains(data.aws_iam_policy_document.api_lambda.json, "dynamodb:Scan")
+      strcontains(data.aws_iam_policy_document.api_lambda.json, "dynamodb:Query")
     )
-    error_message = "Policy must allow dynamodb PutItem, GetItem, and Scan"
+    error_message = "Policy must allow dynamodb PutItem, GetItem, and Query"
+  }
+
+  assert {
+    condition     = !strcontains(data.aws_iam_policy_document.api_lambda.json, "dynamodb:Scan")
+    error_message = "List must Query the GSI; Scan must not remain on the API role"
   }
 
   assert {
     condition     = strcontains(data.aws_iam_policy_document.api_lambda.json, "arn:aws:dynamodb:us-east-1:123456789012:table/incidentlens-dev-incidents")
     error_message = "DynamoDB access must be scoped to the incidents table ARN"
+  }
+
+  assert {
+    condition     = strcontains(data.aws_iam_policy_document.api_lambda.json, "arn:aws:dynamodb:us-east-1:123456789012:table/incidentlens-dev-incidents/index/")
+    error_message = "Query must be allowed on the incidents table GSI"
   }
 
   assert {

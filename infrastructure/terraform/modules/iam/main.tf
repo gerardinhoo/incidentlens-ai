@@ -31,10 +31,11 @@ data "aws_iam_policy_document" "api_lambda" {
     actions = [
       "dynamodb:PutItem",
       "dynamodb:GetItem",
-      "dynamodb:Scan",
+      "dynamodb:Query",
     ]
     resources = [
       var.incidents_table_arn,
+      "${var.incidents_table_arn}/index/*",
     ]
   }
 }

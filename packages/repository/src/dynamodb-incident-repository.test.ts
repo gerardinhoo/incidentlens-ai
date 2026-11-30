@@ -2,7 +2,7 @@ import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import {
   GetCommand,
   PutCommand,
-  ScanCommand,
+  QueryCommand,
   type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,8 +11,20 @@ import { createIncident } from '../../domain/src/index.js';
 
 import {
   DynamoDbIncidentRepository,
+  INCIDENTS_STATUS_CREATED_AT_INDEX,
   isConditionalCheckFailedException,
 } from './dynamodb-incident-repository.js';
+
+function asQueryCommand(command: unknown): QueryCommand {
+  expect(command).toBeInstanceOf(QueryCommand);
+  return command as QueryCommand;
+}
+
+function queriedStatus(command: unknown): string | undefined {
+  const value: unknown =
+    asQueryCommand(command).input.ExpressionAttributeValues?.[':status'];
+  return typeof value === 'string' ? value : undefined;
+}
 
 describe('DynamoDbIncidentRepository', () => {
   const send = vi.fn();
@@ -99,47 +111,114 @@ describe('DynamoDbIncidentRepository', () => {
     await expect(repository.findById('missing-id')).resolves.toBeUndefined();
   });
 
-  it('findAll sends ScanCommand and returns incidents newest first', async () => {
-    const older = {
+  it('findAll Queries the status-createdAt GSI per status and returns newest first', async () => {
+    const olderOpen = {
       ...createIncident({
-        title: 'Older',
+        title: 'Older open',
         source: 'demo-api',
         severity: 'low',
         errorType: 'Error',
       }),
+      status: 'open' as const,
       createdAt: '2026-01-01T10:00:00.000Z',
       updatedAt: '2026-01-01T10:00:00.000Z',
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     };
-    const newer = {
+    const newerInvestigating = {
       ...createIncident({
-        title: 'Newer',
+        title: 'Newer investigating',
         source: 'demo-api',
         severity: 'medium',
         errorType: 'Error',
       }),
+      status: 'investigating' as const,
       createdAt: '2026-01-02T10:00:00.000Z',
       updatedAt: '2026-01-02T10:00:00.000Z',
       id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     };
-    // Scan order is intentionally reverse of the contract.
-    send.mockResolvedValue({ Items: [older, newer] });
+    send.mockImplementation((command: unknown) => {
+      const status = queriedStatus(command);
+      if (status === 'open') {
+        return Promise.resolve({ Items: [olderOpen] });
+      }
+      if (status === 'investigating') {
+        return Promise.resolve({ Items: [newerInvestigating] });
+      }
+      return Promise.resolve({});
+    });
 
     const found = await repository.findAll();
 
-    expect(found).toEqual([newer, older]);
-
-    const command = send.mock.calls[0]?.[0] as ScanCommand;
-    expect(command).toBeInstanceOf(ScanCommand);
-    expect(command.input).toEqual({
-      TableName: tableName,
-    });
+    expect(found).toEqual([newerInvestigating, olderOpen]);
+    expect(send).toHaveBeenCalledTimes(3);
+    for (const [command] of send.mock.calls) {
+      const query = asQueryCommand(command);
+      expect(query.input).toMatchObject({
+        TableName: tableName,
+        IndexName: INCIDENTS_STATUS_CREATED_AT_INDEX,
+        KeyConditionExpression: '#status = :status',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ScanIndexForward: false,
+      });
+    }
+    const queriedStatuses = send.mock.calls.map(([command]) =>
+      queriedStatus(command),
+    );
+    expect(queriedStatuses).toEqual(
+      expect.arrayContaining(['open', 'investigating', 'resolved']),
+    );
+    expect(queriedStatuses).toHaveLength(3);
   });
 
-  it('findAll returns an empty array when Scan has no Items', async () => {
+  it('findAll follows LastEvaluatedKey for a status partition', async () => {
+    const first = {
+      ...createIncident({
+        title: 'First page',
+        source: 'demo-api',
+        severity: 'high',
+        errorType: 'Error',
+      }),
+      status: 'open' as const,
+    };
+    const second = {
+      ...createIncident({
+        title: 'Second page',
+        source: 'demo-api',
+        severity: 'high',
+        errorType: 'Error',
+      }),
+      status: 'open' as const,
+    };
+    const cursor = { status: 'open', createdAt: first.createdAt, id: first.id };
+    send.mockImplementation((command: unknown) => {
+      const query = asQueryCommand(command);
+      if (queriedStatus(query) !== 'open') {
+        return Promise.resolve({});
+      }
+      if (query.input.ExclusiveStartKey === undefined) {
+        return Promise.resolve({
+          Items: [first],
+          LastEvaluatedKey: cursor,
+        });
+      }
+      expect(query.input.ExclusiveStartKey).toEqual(cursor);
+      return Promise.resolve({ Items: [second] });
+    });
+
+    await expect(repository.findAll()).resolves.toEqual(
+      expect.arrayContaining([first, second]),
+    );
+    const openQueries = send.mock.calls.filter(
+      ([command]) => queriedStatus(command) === 'open',
+    );
+    expect(openQueries).toHaveLength(2);
+  });
+
+  it('findAll returns an empty array when every status Query has no Items', async () => {
     send.mockResolvedValue({});
 
     await expect(repository.findAll()).resolves.toEqual([]);
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it('wraps DynamoDB failures without exposing AWS error details', async () => {

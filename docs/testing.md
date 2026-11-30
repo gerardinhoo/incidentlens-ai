@@ -24,15 +24,15 @@ Coverage output is written to `coverage/` (gitignored). Open `coverage/index.htm
 
 ## Test pyramid
 
-| Layer                      | What it proves                                     | Location examples                                                           |
-| -------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------- |
-| Domain unit tests          | Incident creation, defaults, lifecycle transitions | `packages/domain/src/*.test.ts`                                             |
-| Repository unit tests      | Memory + DynamoDB adapters, ordering, isolation    | `packages/repository/src/*.test.ts`                                         |
-| Schema / config unit tests | JSON Schema validation, repository selection       | `apps/demo-api/src/schemas/*.test.ts`, `apps/demo-api/src/config/*.test.ts` |
-| Fastify integration tests  | HTTP routes via `inject` (create/get/list/status)  | `apps/demo-api/src/plugins/*.test.ts`, `apps/demo-api/src/app.test.ts`      |
-| Workflow integration       | Full Phase 2 happy path on one shared memory repo  | `apps/demo-api/src/plugins/incident-workflow.test.ts`                       |
-| DynamoDB mocked tests      | `DocumentClient.send()` faked; Put/Get/Scan inputs | `packages/repository/src/dynamodb-incident-repository.test.ts`              |
-| DynamoDB Local (manual)    | Optional real Local container checks               | `docs/runbooks/dynamodb-local.md`                                           |
+| Layer                      | What it proves                                      | Location examples                                                           |
+| -------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------- |
+| Domain unit tests          | Incident creation, defaults, lifecycle transitions  | `packages/domain/src/*.test.ts`                                             |
+| Repository unit tests      | Memory + DynamoDB adapters, ordering, isolation     | `packages/repository/src/*.test.ts`                                         |
+| Schema / config unit tests | JSON Schema validation, repository selection        | `apps/demo-api/src/schemas/*.test.ts`, `apps/demo-api/src/config/*.test.ts` |
+| Fastify integration tests  | HTTP routes via `inject` (create/get/list/status)   | `apps/demo-api/src/plugins/*.test.ts`, `apps/demo-api/src/app.test.ts`      |
+| Workflow integration       | Full Phase 2 happy path on one shared memory repo   | `apps/demo-api/src/plugins/incident-workflow.test.ts`                       |
+| DynamoDB mocked tests      | `DocumentClient.send()` faked; Put/Get/Query inputs | `packages/repository/src/dynamodb-incident-repository.test.ts`              |
+| DynamoDB Local (manual)    | Optional real Local container checks                | `docs/runbooks/dynamodb-local.md`                                           |
 
 ### Domain unit tests
 
@@ -41,7 +41,7 @@ Pure TypeScript. No Fastify, no AWS. Cover factory defaults (UUID, `open`, ISO t
 ### Repository unit tests
 
 - **Memory:** save, overwrite by id, findById, findAll, newest-first ordering, mutation isolation
-- **DynamoDB (mocked):** command construction, table/key/item shape, found/missing, ordering after Scan, wrapped SDK errors
+- **DynamoDB (mocked):** command construction, table/key/item shape, found/missing, GSI Query per status, wrapped SDK errors
 - **Factory:** `memory` vs `dynamodb` selection; document client created at repository construction (not per HTTP request)
 
 ### Fastify integration tests
