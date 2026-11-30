@@ -264,6 +264,11 @@ output "api_lambda_errors_alarm_name" {
   value       = module.api_lambda_errors_alarm.alarm_name
 }
 
+output "processor_lambda_errors_alarm_name" {
+  description = "CloudWatch alarm name for worker Lambda Errors."
+  value       = module.processor_lambda_errors_alarm.alarm_name
+}
+
 output "sns_incident_topic_arn" {
   description = "SNS topic ARN for high/critical incident notifications."
   value       = module.sns_incidents.topic_arn
