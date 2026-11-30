@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from '../components/PageState';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { StatusBadge } from '../components/StatusBadge';
 import type { IncidentAnalysisDto, IncidentDto } from '../types/incident';
+import { getClientRequestId } from '../utils/client-request-id';
 import { copyTextToClipboard } from '../utils/copy-to-clipboard';
 import { formatDateTime } from '../utils/format-datetime';
 import {
@@ -30,7 +31,13 @@ function metadataEntries(
   return Object.entries(metadata).sort(([a], [b]) => a.localeCompare(b));
 }
 
-function CopyableRequestId({ requestId }: { requestId: string }) {
+function CopyableRequestId({
+  requestId,
+  copyLabel,
+}: {
+  requestId: string;
+  copyLabel: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   return (
@@ -48,7 +55,7 @@ function CopyableRequestId({ requestId }: { requestId: string }) {
           })();
         }}
       >
-        {copied ? 'Copied' : 'Copy request ID'}
+        {copied ? 'Copied' : copyLabel}
       </button>
     </span>
   );
@@ -356,11 +363,21 @@ export function IncidentDetailsPage() {
               {formatDateTime(incident.updatedAt)}
             </time>
           </dd>
+          <dt>Console request ID</dt>
+          <dd>
+            <CopyableRequestId
+              requestId={getClientRequestId()}
+              copyLabel="Copy console request ID"
+            />
+          </dd>
           {incident.requestId !== undefined ? (
             <>
-              <dt>Request ID</dt>
+              <dt>Origin request ID</dt>
               <dd>
-                <CopyableRequestId requestId={incident.requestId} />
+                <CopyableRequestId
+                  requestId={incident.requestId}
+                  copyLabel="Copy request ID"
+                />
               </dd>
             </>
           ) : null}
