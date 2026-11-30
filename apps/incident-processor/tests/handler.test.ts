@@ -121,6 +121,12 @@ class OnceFailingRepository implements IncidentRepository {
   findAll(): Promise<Incident[]> {
     return this.memory.findAll();
   }
+
+  findPage(
+    options?: Parameters<IncidentRepository['findPage']>[0],
+  ): ReturnType<IncidentRepository['findPage']> {
+    return this.memory.findPage(options);
+  }
 }
 
 afterEach(() => {

@@ -1,4 +1,8 @@
 import type { Incident } from '../../domain/src/index.js';
+import type {
+  FindPageOptions,
+  IncidentListPage,
+} from './incident-list-page.js';
 
 /**
  * Result of an idempotent create-only write.
@@ -24,4 +28,6 @@ export interface IncidentRepository {
   findById(id: string): Promise<Incident | undefined>;
   /** Returns all incidents newest createdAt first (stable tie-breakers). */
   findAll(): Promise<Incident[]>;
+  /** Newest-first page for GET /incidents (US-051). */
+  findPage(options?: FindPageOptions): Promise<IncidentListPage>;
 }

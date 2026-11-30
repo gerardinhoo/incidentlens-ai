@@ -78,6 +78,7 @@ describe('incident repository configuration', () => {
       saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
       findById: vi.fn(),
       findAll: vi.fn(),
+      findPage: vi.fn(),
     };
 
     const app = await buildApp({
@@ -105,12 +106,13 @@ describe('incident repository configuration', () => {
 
   it('reuses one injected repository across multiple requests', async () => {
     const { buildApp } = await import('../app.js');
-    const findAll = vi.fn(() => Promise.resolve([]));
+    const findPage = vi.fn(() => Promise.resolve({ items: [] }));
     const repository = {
       save: vi.fn(),
       saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
       findById: vi.fn(),
-      findAll,
+      findAll: vi.fn(),
+      findPage,
     };
 
     const app = await buildApp({
@@ -122,7 +124,7 @@ describe('incident repository configuration', () => {
       await app.inject({ method: 'GET', url: '/incidents' });
       await app.inject({ method: 'GET', url: '/incidents' });
 
-      expect(findAll).toHaveBeenCalledTimes(2);
+      expect(findPage).toHaveBeenCalledTimes(2);
     } finally {
       await app.close();
     }

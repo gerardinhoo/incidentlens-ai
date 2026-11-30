@@ -23,7 +23,7 @@ describe('App', () => {
   });
 
   it('renders the application shell', async () => {
-    getIncidentsMock.mockResolvedValue([]);
+    getIncidentsMock.mockResolvedValue({ items: [] });
 
     renderWithRouter(<App />, { initialEntries: ['/incidents'] });
 
@@ -37,7 +37,7 @@ describe('App', () => {
   });
 
   it('renders navigation to Incidents', async () => {
-    getIncidentsMock.mockResolvedValue([]);
+    getIncidentsMock.mockResolvedValue({ items: [] });
 
     renderWithRouter(<App />, { initialEntries: ['/incidents'] });
 
@@ -48,7 +48,7 @@ describe('App', () => {
   });
 
   it('renders the incidents route', async () => {
-    getIncidentsMock.mockResolvedValue([]);
+    getIncidentsMock.mockResolvedValue({ items: [] });
 
     renderWithRouter(<App />, { initialEntries: ['/incidents'] });
 
@@ -61,7 +61,7 @@ describe('App', () => {
   });
 
   it('redirects / to /incidents', async () => {
-    getIncidentsMock.mockResolvedValue([]);
+    getIncidentsMock.mockResolvedValue({ items: [] });
 
     renderWithRouter(<App />, { initialEntries: ['/'] });
 

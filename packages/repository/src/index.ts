@@ -2,6 +2,17 @@ export type {
   IncidentRepository,
   SaveIfAbsentResult,
 } from './incident-repository.js';
+export {
+  DEFAULT_INCIDENT_LIST_LIMIT,
+  MAX_INCIDENT_LIST_LIMIT,
+  InvalidIncidentListTokenError,
+  decodeIncidentListToken,
+  encodeIncidentListToken,
+  isInvalidIncidentListTokenError,
+  paginateIncidentList,
+  type FindPageOptions,
+  type IncidentListPage,
+} from './incident-list-page.js';
 export { MemoryIncidentRepository } from './memory-incident-repository.js';
 export {
   DynamoDbIncidentRepository,

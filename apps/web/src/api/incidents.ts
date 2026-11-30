@@ -1,19 +1,37 @@
 import type {
   CreateIncidentInput,
   IncidentDto,
+  IncidentListDto,
   IncidentStatus,
 } from '../types/incident';
 import { httpRequest, type HttpRequestOptions } from './http-client';
+
+export const DEFAULT_INCIDENT_LIST_LIMIT = 25;
+
+export type GetIncidentsOptions = {
+  signal?: AbortSignal;
+  nextToken?: string;
+  limit?: number;
+};
 
 function withSignal(signal?: AbortSignal): Pick<HttpRequestOptions, 'signal'> {
   return signal === undefined ? {} : { signal };
 }
 
 /**
- * GET /incidents — list incidents (newest first on the server).
+ * GET /incidents — newest-first page (default 25).
  */
-export function getIncidents(signal?: AbortSignal): Promise<IncidentDto[]> {
-  return httpRequest<IncidentDto[]>('/incidents', withSignal(signal));
+export function getIncidents(
+  options: GetIncidentsOptions = {},
+): Promise<IncidentListDto> {
+  const params = new URLSearchParams();
+  params.set('limit', String(options.limit ?? DEFAULT_INCIDENT_LIST_LIMIT));
+  if (options.nextToken !== undefined && options.nextToken.length > 0) {
+    params.set('nextToken', options.nextToken);
+  }
+  return httpRequest<IncidentListDto>(`/incidents?${params.toString()}`, {
+    ...withSignal(options.signal),
+  });
 }
 
 /**

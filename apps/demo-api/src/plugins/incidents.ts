@@ -8,9 +8,16 @@ import {
   type CreateIncidentInput,
   type Incident,
 } from '../../../../packages/domain/src/index.js';
-import type { IncidentRepository } from '../../../../packages/repository/src/index.js';
+import {
+  DEFAULT_INCIDENT_LIST_LIMIT,
+  MAX_INCIDENT_LIST_LIMIT,
+  isInvalidIncidentListTokenError,
+  type IncidentListPage,
+  type IncidentRepository,
+} from '../../../../packages/repository/src/index.js';
 import { createIncidentSchema } from '../schemas/create-incident.js';
 import { getIncidentByIdSchema } from '../schemas/get-incident-by-id.js';
+import { listIncidentsSchema } from '../schemas/list-incidents.js';
 import { updateIncidentAssigneeSchema } from '../schemas/update-incident-assignee.js';
 import {
   updateIncidentStatusSchema,
@@ -94,19 +101,46 @@ const incidentsPlugin: FastifyPluginCallback<IncidentsPluginOptions> = (
     },
   );
 
-  fastify.get<{ Reply: Incident[] }>('/incidents', async (request, reply) => {
-    const incidents = await options.repository.findAll();
+  fastify.get<{
+    Querystring: { limit?: string; nextToken?: string };
+    Reply: IncidentListPage | { statusCode: number; message: string };
+  }>('/incidents', { schema: listIncidentsSchema }, async (request, reply) => {
+    const limit = parseIncidentListLimit(request.query.limit);
+    if (limit === undefined) {
+      return reply.status(400).send({
+        statusCode: 400,
+        message: 'limit must be an integer from 1 to 100',
+      });
+    }
 
-    request.log.info(
-      {
-        incidentCount: incidents.length,
-        requestId: request.id,
-      },
-      'incidents listed',
-    );
+    try {
+      const page = await options.repository.findPage({
+        limit,
+        ...(request.query.nextToken === undefined
+          ? {}
+          : { nextToken: request.query.nextToken }),
+      });
 
-    void reply.status(200);
-    return incidents;
+      request.log.info(
+        {
+          incidentCount: page.items.length,
+          hasMore: page.nextToken !== undefined,
+          requestId: request.id,
+        },
+        'incidents listed',
+      );
+
+      void reply.status(200);
+      return page;
+    } catch (error) {
+      if (isInvalidIncidentListTokenError(error)) {
+        return reply.status(400).send({
+          statusCode: 400,
+          message: 'nextToken is invalid',
+        });
+      }
+      throw error;
+    }
   });
 
   fastify.get<{
@@ -284,5 +318,22 @@ const incidentsPlugin: FastifyPluginCallback<IncidentsPluginOptions> = (
 
   done();
 };
+
+function parseIncidentListLimit(raw: string | undefined): number | undefined {
+  if (raw === undefined) {
+    return DEFAULT_INCIDENT_LIST_LIMIT;
+  }
+
+  const parsed = Number.parseInt(raw, 10);
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < 1 ||
+    parsed > MAX_INCIDENT_LIST_LIMIT
+  ) {
+    return undefined;
+  }
+
+  return parsed;
+}
 
 export default incidentsPlugin;
