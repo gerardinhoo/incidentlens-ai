@@ -5,7 +5,10 @@ import {
 import { readCognitoPublicConfig } from '../auth/config';
 import { clearStoredSession, readStoredSession } from '../auth/session-storage';
 import { config } from '../config';
+import { getClientRequestId } from '../utils/client-request-id';
 import { ApiError, toApiError } from './api-error';
+
+export const REQUEST_ID_HEADER = 'x-request-id';
 
 export const AUTH_SESSION_EXPIRED_EVENT = 'incidentlens:auth-expired';
 
@@ -92,6 +95,9 @@ export async function httpRequest<T>(
   const headers = new Headers(options.headers);
   if (options.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
+  }
+  if (!headers.has(REQUEST_ID_HEADER)) {
+    headers.set(REQUEST_ID_HEADER, getClientRequestId());
   }
   if (!headers.has('Authorization')) {
     const session = readStoredSession();

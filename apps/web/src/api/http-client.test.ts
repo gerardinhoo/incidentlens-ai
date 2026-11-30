@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_SESSION_STORAGE_KEY } from '../auth/session-storage';
+import { resetClientRequestId } from '../utils/client-request-id';
 import { ApiError } from './api-error';
-import { httpRequest } from './http-client';
+import { httpRequest, REQUEST_ID_HEADER } from './http-client';
 
 describe('httpRequest', () => {
   afterEach(() => {
     sessionStorage.clear();
+    resetClientRequestId();
     vi.restoreAllMocks();
   });
 
@@ -88,6 +90,38 @@ describe('httpRequest', () => {
     expect(getInit).toBeDefined();
     const headers = new Headers(getInit?.headers);
     expect(headers.get('Authorization')).toBe('Bearer id-token-value');
+  });
+
+  it('sends a page-load x-request-id on every call', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json([], { status: 200 })),
+    );
+
+    await httpRequest('/incidents', { baseUrl: '/api', fetchImpl });
+    await httpRequest('/incidents/inc-1', { baseUrl: '/api', fetchImpl });
+
+    const first = new Headers(fetchImpl.mock.calls[0]?.[1]?.headers);
+    const second = new Headers(fetchImpl.mock.calls[1]?.[1]?.headers);
+    const requestId = first.get(REQUEST_ID_HEADER);
+    expect(requestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+    expect(second.get(REQUEST_ID_HEADER)).toBe(requestId);
+  });
+
+  it('does not overwrite a caller-supplied x-request-id', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json([], { status: 200 })),
+    );
+
+    await httpRequest('/incidents', {
+      baseUrl: '/api',
+      fetchImpl,
+      headers: { [REQUEST_ID_HEADER]: 'caller-id' },
+    });
+
+    const headers = new Headers(fetchImpl.mock.calls[0]?.[1]?.headers);
+    expect(headers.get(REQUEST_ID_HEADER)).toBe('caller-id');
   });
 
   it('passes AbortSignal through to fetch', async () => {

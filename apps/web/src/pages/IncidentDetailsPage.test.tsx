@@ -6,6 +6,10 @@ import { ApiError } from '../api';
 import { AuthProvider } from '../auth/AuthContext';
 import { createMemoryAuthClient } from '../auth/memory-auth-client';
 import type { IncidentDto } from '../types/incident';
+import {
+  getClientRequestId,
+  resetClientRequestId,
+} from '../utils/client-request-id';
 import { INCIDENT_POLL_INTERVAL_MS } from '../utils/incident-polling';
 import { IncidentDetailsPage } from './IncidentDetailsPage';
 
@@ -62,6 +66,7 @@ describe('IncidentDetailsPage', () => {
     getIncidentByIdMock.mockReset();
     updateIncidentStatusMock.mockReset();
     updateIncidentAssigneeMock.mockReset();
+    resetClientRequestId();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -145,6 +150,7 @@ describe('IncidentDetailsPage', () => {
     expect(screen.getByText('us-east-1')).toBeInTheDocument();
     expect(screen.getByText('service')).toBeInTheDocument();
     expect(screen.getByText('checkout')).toBeInTheDocument();
+    expect(screen.getByText('Origin request ID')).toBeInTheDocument();
     expect(screen.getByText('req-42')).toBeInTheDocument();
     const metadataBlock = screen
       .getByRole('heading', { name: 'Metadata' })
@@ -175,6 +181,31 @@ describe('IncidentDetailsPage', () => {
       expect(writeText).toHaveBeenCalledWith('req-42');
     });
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('shows a copyable console request ID for CloudWatch correlation', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    });
+    getIncidentByIdMock.mockResolvedValue(baseIncident);
+    const consoleRequestId = getClientRequestId();
+
+    renderAt('/incidents/inc-123');
+
+    expect(await screen.findByText('Console request ID')).toBeInTheDocument();
+    expect(screen.getByText(consoleRequestId)).toBeInTheDocument();
+    expect(screen.queryByText('Origin request ID')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Copy console request ID' }),
+    );
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(consoleRequestId);
+    });
   });
 
   it('renders completed AI analysis fields', async () => {
