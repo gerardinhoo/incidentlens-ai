@@ -169,9 +169,8 @@ mock_provider "aws" {
 
   mock_resource "aws_cloudwatch_metric_alarm" {
     defaults = {
-      arn        = "arn:aws:cloudwatch:us-east-1:123456789012:alarm:incidentlens-dev-api-errors"
-      alarm_name = "incidentlens-dev-api-errors"
-      id         = "incidentlens-dev-api-errors"
+      arn = "arn:aws:cloudwatch:us-east-1:123456789012:alarm:mock-alarm"
+      id  = "mock-alarm"
     }
     override_during = plan
   }
@@ -643,6 +642,21 @@ run "module_wiring_and_outputs" {
   assert {
     condition     = output.api_lambda_errors_alarm_name == "incidentlens-dev-api-errors"
     error_message = "Output api_lambda_errors_alarm_name must be exposed"
+  }
+
+  assert {
+    condition     = module.processor_lambda_errors_alarm.alarm_name == "incidentlens-dev-processor-errors"
+    error_message = "Worker Lambda Errors alarm name must follow project-environment convention"
+  }
+
+  assert {
+    condition     = output.processor_lambda_errors_alarm_name == "incidentlens-dev-processor-errors"
+    error_message = "Output processor_lambda_errors_alarm_name must be exposed"
+  }
+
+  assert {
+    condition     = module.processor_lambda_errors_alarm.alarm_name != module.api_lambda_errors_alarm.alarm_name
+    error_message = "Worker and API error alarms must be distinct"
   }
 
   # API Lambda DynamoDB env/IAM contract remains unchanged.

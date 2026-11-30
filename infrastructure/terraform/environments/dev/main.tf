@@ -320,3 +320,17 @@ module "api_lambda_errors_alarm" {
   alarm_actions = [module.sns_incidents.topic_arn]
   tags          = local.common_tags
 }
+
+module "processor_lambda_errors_alarm" {
+  source = "../../modules/metric_alarm"
+
+  alarm_name        = "${local.processor_function_name}-errors"
+  alarm_description = "Worker Lambda recorded at least one error in 5 minutes"
+  namespace         = "AWS/Lambda"
+  metric_name       = "Errors"
+  dimensions = {
+    FunctionName = module.processor_lambda.function_name
+  }
+  alarm_actions = [module.sns_incidents.topic_arn]
+  tags          = local.common_tags
+}
