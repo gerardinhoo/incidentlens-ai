@@ -8,9 +8,7 @@ let cachedNotifier: IncidentNotifier | undefined;
 /**
  * Resolve notifier factory config from processor env/config.
  */
-export function resolveProcessorNotifierConfig(
-  config: ProcessorConfig,
-):
+export function resolveProcessorNotifierConfig(config: ProcessorConfig):
   | { provider: 'fake' }
   | { provider: 'none' }
   | {
