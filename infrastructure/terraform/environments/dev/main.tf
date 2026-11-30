@@ -334,3 +334,17 @@ module "processor_lambda_errors_alarm" {
   alarm_actions = [module.sns_incidents.topic_arn]
   tags          = local.common_tags
 }
+
+module "candidates_dlq_depth_alarm" {
+  source = "../../modules/metric_alarm"
+
+  alarm_name        = "${local.candidates_queue_name}-dlq-depth"
+  alarm_description = "Incident candidate DLQ has at least one visible message"
+  namespace         = "AWS/SQS"
+  metric_name       = "ApproximateNumberOfVisibleMessages"
+  dimensions = {
+    QueueName = module.sqs_candidates.dlq_name
+  }
+  alarm_actions = [module.sns_incidents.topic_arn]
+  tags          = local.common_tags
+}

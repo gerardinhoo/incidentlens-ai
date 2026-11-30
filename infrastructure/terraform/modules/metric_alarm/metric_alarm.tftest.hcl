@@ -73,3 +73,40 @@ run "lambda_errors_alarm_contract" {
     error_message = "Alarm must be scoped to the API function"
   }
 }
+
+run "dlq_depth_alarm_contract" {
+  command = plan
+
+  variables {
+    alarm_name        = "incidentlens-dev-incident-candidates-dlq-depth"
+    alarm_description = "Incident candidate DLQ has at least one visible message"
+    namespace         = "AWS/SQS"
+    metric_name       = "ApproximateNumberOfVisibleMessages"
+    dimensions = {
+      QueueName = "incidentlens-dev-incident-candidates-dlq"
+    }
+    alarm_actions = [
+      "arn:aws:sns:us-east-1:123456789012:incidentlens-dev-incidents",
+    ]
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.this.namespace == "AWS/SQS"
+    error_message = "DLQ depth alarm must use the AWS/SQS namespace"
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.this.metric_name == "ApproximateNumberOfVisibleMessages"
+    error_message = "DLQ depth alarm must watch visible message count"
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.this.threshold == 1
+    error_message = "DLQ must alarm when at least one message is visible"
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.this.dimensions["QueueName"] == "incidentlens-dev-incident-candidates-dlq"
+    error_message = "DLQ depth alarm must be scoped to the candidates DLQ"
+  }
+}

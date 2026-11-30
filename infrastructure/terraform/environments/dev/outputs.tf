@@ -269,6 +269,11 @@ output "processor_lambda_errors_alarm_name" {
   value       = module.processor_lambda_errors_alarm.alarm_name
 }
 
+output "candidates_dlq_depth_alarm_name" {
+  description = "CloudWatch alarm name for candidate DLQ visible message depth."
+  value       = module.candidates_dlq_depth_alarm.alarm_name
+}
+
 output "sns_incident_topic_arn" {
   description = "SNS topic ARN for high/critical incident notifications."
   value       = module.sns_incidents.topic_arn
