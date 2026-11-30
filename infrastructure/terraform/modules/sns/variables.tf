@@ -3,6 +3,11 @@ variable "topic_name" {
   type        = string
 }
 
+variable "aws_account_id" {
+  description = "AWS account ID used to scope CloudWatch alarm publish and KMS key policy."
+  type        = string
+}
+
 variable "notification_email" {
   description = "Optional email endpoint for SNS subscription. Empty/null creates no subscription."
   type        = string

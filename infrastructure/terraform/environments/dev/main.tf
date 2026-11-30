@@ -75,6 +75,7 @@ module "sns_incidents" {
   source = "../../modules/sns"
 
   topic_name         = local.incidents_topic_name
+  aws_account_id     = data.aws_caller_identity.current.account_id
   notification_email = var.notification_email
   tags               = local.common_tags
 }
@@ -145,6 +146,7 @@ module "iam_processor" {
   incidents_table_arn          = module.dynamodb.table_arn
   bedrock_invoke_resource_arns = local.bedrock_invoke_resource_arns
   sns_incident_topic_arn       = module.sns_incidents.topic_arn
+  sns_kms_key_arn              = module.sns_incidents.kms_key_arn
   sqs_consume_queue_arn        = module.sqs_candidates.queue_arn
   tags                         = local.common_tags
 }
@@ -303,4 +305,18 @@ resource "aws_lambda_event_source_mapping" "processor_candidates" {
     module.iam_processor,
     module.sqs_candidates,
   ]
+}
+
+module "api_lambda_errors_alarm" {
+  source = "../../modules/metric_alarm"
+
+  alarm_name        = "${local.api_function_name}-errors"
+  alarm_description = "API Lambda recorded at least one error in 5 minutes"
+  namespace         = "AWS/Lambda"
+  metric_name       = "Errors"
+  dimensions = {
+    FunctionName = module.lambda.function_name
+  }
+  alarm_actions = [module.sns_incidents.topic_arn]
+  tags          = local.common_tags
 }

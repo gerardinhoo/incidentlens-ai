@@ -157,6 +157,24 @@ mock_provider "aws" {
     }
     override_during = plan
   }
+
+  mock_resource "aws_kms_key" {
+    defaults = {
+      arn    = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-3333-4444-555555555555"
+      key_id = "11111111-2222-3333-4444-555555555555"
+      id     = "11111111-2222-3333-4444-555555555555"
+    }
+    override_during = plan
+  }
+
+  mock_resource "aws_cloudwatch_metric_alarm" {
+    defaults = {
+      arn        = "arn:aws:cloudwatch:us-east-1:123456789012:alarm:incidentlens-dev-api-errors"
+      alarm_name = "incidentlens-dev-api-errors"
+      id         = "incidentlens-dev-api-errors"
+    }
+    override_during = plan
+  }
 }
 
 run "module_wiring_and_outputs" {
@@ -615,6 +633,16 @@ run "module_wiring_and_outputs" {
   assert {
     condition     = output.sns_incident_topic_arn == module.sns_incidents.topic_arn
     error_message = "Output sns_incident_topic_arn must be exposed"
+  }
+
+  assert {
+    condition     = module.api_lambda_errors_alarm.alarm_name == "incidentlens-dev-api-errors"
+    error_message = "API Lambda Errors alarm name must follow project-environment convention"
+  }
+
+  assert {
+    condition     = output.api_lambda_errors_alarm_name == "incidentlens-dev-api-errors"
+    error_message = "Output api_lambda_errors_alarm_name must be exposed"
   }
 
   # API Lambda DynamoDB env/IAM contract remains unchanged.

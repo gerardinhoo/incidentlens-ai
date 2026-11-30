@@ -12,7 +12,8 @@ run "topic_without_email_subscription" {
   command = plan
 
   variables {
-    topic_name = "incidentlens-dev-incidents"
+    topic_name     = "incidentlens-dev-incidents"
+    aws_account_id = "123456789012"
     tags = {
       Project     = "IncidentLensAI"
       Environment = "dev"
@@ -26,8 +27,13 @@ run "topic_without_email_subscription" {
   }
 
   assert {
-    condition     = aws_sns_topic.incidents.kms_master_key_id == "alias/aws/sns"
-    error_message = "Topic must use SNS-managed KMS key"
+    condition     = aws_kms_key.sns.enable_key_rotation == true
+    error_message = "SNS topic CMK must rotate so CloudWatch alarms can publish"
+  }
+
+  assert {
+    condition     = aws_kms_alias.sns.name == "alias/incidentlens-dev-incidents"
+    error_message = "SNS CMK alias must match the topic name"
   }
 
   assert {
@@ -46,6 +52,7 @@ run "topic_with_email_subscription" {
 
   variables {
     topic_name         = "incidentlens-dev-incidents"
+    aws_account_id     = "123456789012"
     notification_email = "ops@example.com"
   }
 

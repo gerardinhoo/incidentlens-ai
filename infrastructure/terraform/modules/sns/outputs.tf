@@ -3,6 +3,11 @@ output "topic_arn" {
   value       = aws_sns_topic.incidents.arn
 }
 
+output "kms_key_arn" {
+  description = "Customer-managed KMS key ARN encrypting the topic (required for CloudWatch alarm actions)."
+  value       = aws_kms_key.sns.arn
+}
+
 output "topic_name" {
   description = "Incident notification SNS topic name."
   value       = aws_sns_topic.incidents.name
