@@ -2,17 +2,24 @@ import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import {
   GetCommand,
   PutCommand,
-  ScanCommand,
+  QueryCommand,
   type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb';
 
-import type { Incident } from '../../domain/src/index.js';
+import {
+  INCIDENT_STATUSES,
+  type Incident,
+  type IncidentStatus,
+} from '../../domain/src/index.js';
 
 import type {
   IncidentRepository,
   SaveIfAbsentResult,
 } from './incident-repository.js';
 import { sortIncidentsNewestFirst } from './sort-incidents.js';
+
+/** GSI for GET /incidents: partition status, sort createdAt (US-050). */
+export const INCIDENTS_STATUS_CREATED_AT_INDEX = 'status-createdAt-index';
 
 function toPersistenceError(operation: string, error: unknown): Error {
   return new Error(`Incident repository ${operation} failed`, {
@@ -105,16 +112,42 @@ export class DynamoDbIncidentRepository implements IncidentRepository {
 
   async findAll(): Promise<Incident[]> {
     try {
-      const result = await this.documentClient.send(
-        new ScanCommand({
-          TableName: this.tableName,
-        }),
+      const pages = await Promise.all(
+        INCIDENT_STATUSES.map((status) => this.queryByStatus(status)),
       );
-
-      const incidents = (result.Items ?? []).map((item) => asIncident(item));
-      return sortIncidentsNewestFirst(incidents);
+      return sortIncidentsNewestFirst(pages.flat());
     } catch (error) {
       throw toPersistenceError('findAll', error);
     }
+  }
+
+  private async queryByStatus(status: IncidentStatus): Promise<Incident[]> {
+    const incidents: Incident[] = [];
+    let exclusiveStartKey: Record<string, unknown> | undefined;
+
+    do {
+      const result = await this.documentClient.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          IndexName: INCIDENTS_STATUS_CREATED_AT_INDEX,
+          KeyConditionExpression: '#status = :status',
+          ExpressionAttributeNames: {
+            '#status': 'status',
+          },
+          ExpressionAttributeValues: {
+            ':status': status,
+          },
+          ScanIndexForward: false,
+          ...(exclusiveStartKey === undefined
+            ? {}
+            : { ExclusiveStartKey: exclusiveStartKey }),
+        }),
+      );
+
+      incidents.push(...(result.Items ?? []).map((item) => asIncident(item)));
+      exclusiveStartKey = result.LastEvaluatedKey;
+    } while (exclusiveStartKey !== undefined);
+
+    return incidents;
   }
 }

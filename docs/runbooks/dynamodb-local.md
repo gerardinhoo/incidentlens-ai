@@ -33,13 +33,26 @@ docker compose -f docker-compose.dynamodb.yml up
 
 ## 2. Create the local incidents table
 
-Partition key only: `id` (String). No sort key / GSI in this phase.
+Partition key: `id` (String). GSI `status-createdAt-index` (`status` HASH, `createdAt` RANGE, ALL projection) for `GET /incidents`.
 
 ```bash
 aws dynamodb create-table \
   --table-name incidents \
-  --attribute-definitions AttributeName=id,AttributeType=S \
+  --attribute-definitions \
+    AttributeName=id,AttributeType=S \
+    AttributeName=status,AttributeType=S \
+    AttributeName=createdAt,AttributeType=S \
   --key-schema AttributeName=id,KeyType=HASH \
+  --global-secondary-indexes '[
+    {
+      "IndexName": "status-createdAt-index",
+      "KeySchema": [
+        {"AttributeName": "status", "KeyType": "HASH"},
+        {"AttributeName": "createdAt", "KeyType": "RANGE"}
+      ],
+      "Projection": {"ProjectionType": "ALL"}
+    }
+  ]' \
   --billing-mode PAY_PER_REQUEST \
   --endpoint-url http://127.0.0.1:8000 \
   --region us-east-1

@@ -5,6 +5,7 @@ export type {
 export { MemoryIncidentRepository } from './memory-incident-repository.js';
 export {
   DynamoDbIncidentRepository,
+  INCIDENTS_STATUS_CREATED_AT_INDEX,
   isConditionalCheckFailedException,
 } from './dynamodb-incident-repository.js';
 export { createIncidentDocumentClient } from './dynamodb-client.js';

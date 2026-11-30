@@ -53,8 +53,30 @@ run "incidents_table_contract" {
   }
 
   assert {
-    condition     = length(aws_dynamodb_table.incidents.global_secondary_index) == 0
-    error_message = "Table must not define a GSI"
+    condition     = length(aws_dynamodb_table.incidents.global_secondary_index) == 1
+    error_message = "Table must define exactly one GSI (status-createdAt-index)"
+  }
+
+  assert {
+    condition     = one(aws_dynamodb_table.incidents.global_secondary_index).name == "status-createdAt-index"
+    error_message = "GSI name must be status-createdAt-index"
+  }
+
+  assert {
+    condition = (
+      one(aws_dynamodb_table.incidents.global_secondary_index).hash_key == "status" &&
+      one(aws_dynamodb_table.incidents.global_secondary_index).range_key == "createdAt" &&
+      one(aws_dynamodb_table.incidents.global_secondary_index).projection_type == "ALL"
+    )
+    error_message = "GSI must Query by status then createdAt with ALL projection"
+  }
+
+  assert {
+    condition = (
+      one([for a in aws_dynamodb_table.incidents.attribute : a.type if a.name == "status"]) == "S" &&
+      one([for a in aws_dynamodb_table.incidents.attribute : a.type if a.name == "createdAt"]) == "S"
+    )
+    error_message = "status and createdAt GSI attributes must be String (S)"
   }
 
   # PAY_PER_REQUEST implies no provisioned capacity attributes are configured in HCL.
