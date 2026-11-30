@@ -563,32 +563,66 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
     resources = ["*"]
   }
 
-  # SNS-managed SSE key (alias/aws/sns) used by the incidents topic.
+  # Customer-managed SNS key + CloudWatch metric alarms (US-040).
   statement {
-    sid    = "KmsSnsManagedKeyDescribe"
+    sid    = "KmsSnsKeyCreateList"
     effect = "Allow"
     actions = [
-      "kms:DescribeKey",
+      "kms:CreateKey",
+      "kms:ListKeys",
       "kms:ListAliases",
+      "kms:ListResourceTags",
     ]
     resources = ["*"]
   }
 
   statement {
-    sid    = "KmsSnsManagedKeyUse"
+    sid    = "KmsSnsAlias"
     effect = "Allow"
     actions = [
+      "kms:CreateAlias",
+      "kms:DeleteAlias",
+      "kms:UpdateAlias",
+    ]
+    resources = [
+      "arn:${local.partition}:kms:${var.aws_region}:${local.account_id}:alias/${local.incidents_topic_name}",
+    ]
+  }
+
+  statement {
+    sid    = "KmsSnsKeyManage"
+    effect = "Allow"
+    actions = [
+      "kms:DescribeKey",
+      "kms:GetKeyPolicy",
+      "kms:PutKeyPolicy",
+      "kms:GetKeyRotationStatus",
+      "kms:EnableKeyRotation",
+      "kms:ScheduleKeyDeletion",
+      "kms:CancelKeyDeletion",
+      "kms:TagResource",
+      "kms:UntagResource",
       "kms:CreateGrant",
       "kms:Decrypt",
       "kms:GenerateDataKey*",
     ]
     resources = ["*"]
+  }
 
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["sns.${var.aws_region}.amazonaws.com"]
-    }
+  statement {
+    sid    = "CloudWatchMetricAlarms"
+    effect = "Allow"
+    actions = [
+      "cloudwatch:PutMetricAlarm",
+      "cloudwatch:DeleteAlarms",
+      "cloudwatch:DescribeAlarms",
+      "cloudwatch:ListTagsForResource",
+      "cloudwatch:TagResource",
+      "cloudwatch:UntagResource",
+    ]
+    resources = [
+      "arn:${local.partition}:cloudwatch:${var.aws_region}:${local.account_id}:alarm:${local.name_prefix}-*",
+    ]
   }
 
   # -------------------------------------------------------------------------

@@ -66,6 +66,21 @@ data "aws_iam_policy_document" "processor" {
   }
 
   dynamic "statement" {
+    for_each = var.sns_kms_key_arn != null && trimspace(var.sns_kms_key_arn) != "" ? [var.sns_kms_key_arn] : []
+    content {
+      sid    = "EncryptIncidentNotifications"
+      effect = "Allow"
+      actions = [
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+      ]
+      resources = [
+        statement.value,
+      ]
+    }
+  }
+
+  dynamic "statement" {
     for_each = var.sqs_send_queue_arn != null && trimspace(var.sqs_send_queue_arn) != "" ? [var.sqs_send_queue_arn] : []
     content {
       sid    = "SendIncidentCandidates"

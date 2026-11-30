@@ -150,6 +150,32 @@ run "processor_sns_publish_when_topic_provided" {
     condition     = !strcontains(data.aws_iam_policy_document.processor.json, "sns:CreateTopic")
     error_message = "Must not grant sns:CreateTopic"
   }
+
+  assert {
+    condition     = !strcontains(data.aws_iam_policy_document.processor.json, "kms:")
+    error_message = "Without sns_kms_key_arn, policy must not contain KMS"
+  }
+}
+
+run "processor_kms_when_sns_key_provided" {
+  command = plan
+
+  variables {
+    role_name              = "incidentlens-dev-processor-role"
+    log_group_arn          = "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/incidentlens-dev-processor"
+    sns_incident_topic_arn = "arn:aws:sns:us-east-1:123456789012:incidentlens-dev-incidents"
+    sns_kms_key_arn        = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-3333-4444-555555555555"
+  }
+
+  assert {
+    condition     = strcontains(data.aws_iam_policy_document.processor.json, "kms:GenerateDataKey")
+    error_message = "Processor must use the SNS CMK when publishing"
+  }
+
+  assert {
+    condition     = strcontains(data.aws_iam_policy_document.processor.json, "kms:Decrypt")
+    error_message = "Processor must decrypt with the SNS CMK when publishing"
+  }
 }
 
 run "ingest_send_message_when_queue_provided" {

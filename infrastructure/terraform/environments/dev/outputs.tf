@@ -259,6 +259,11 @@ output "processor_event_source_mapping_uuid" {
   value       = aws_lambda_event_source_mapping.processor_candidates.uuid
 }
 
+output "api_lambda_errors_alarm_name" {
+  description = "CloudWatch alarm name for API Lambda Errors."
+  value       = module.api_lambda_errors_alarm.alarm_name
+}
+
 output "sns_incident_topic_arn" {
   description = "SNS topic ARN for high/critical incident notifications."
   value       = module.sns_incidents.topic_arn
