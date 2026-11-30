@@ -45,7 +45,7 @@ describe('GET /incidents', () => {
 
         expect(response.statusCode).toBe(200);
         expect(response.headers['content-type']).toMatch(/application\/json/);
-        expect(response.json<Incident[]>()).toEqual([]);
+        expect(response.json<{ items: Incident[] }>()).toEqual({ items: [] });
       } finally {
         await app.close();
       }
@@ -68,7 +68,7 @@ describe('GET /incidents', () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.headers['content-type']).toMatch(/application\/json/);
-      expect(response.json<Incident[]>()).toEqual(
+      expect(response.json<{ items: Incident[] }>().items).toEqual(
         expect.arrayContaining([stored]),
       );
     });
@@ -113,7 +113,10 @@ describe('GET /incidents', () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json<Incident[]>()).toEqual([newer, older]);
+        expect(response.json<{ items: Incident[] }>().items).toEqual([
+          newer,
+          older,
+        ]);
       } finally {
         await app.close();
       }
@@ -161,12 +164,83 @@ describe('GET /incidents', () => {
         expect(listResponse.headers['content-type']).toMatch(
           /application\/json/,
         );
-        expect(listResponse.json<Incident[]>()).toEqual(
+        expect(listResponse.json<{ items: Incident[] }>().items).toEqual(
           await repository.findAll(),
         );
         expect(
-          listResponse.json<Incident[]>().map((incident) => incident.id),
+          listResponse
+            .json<{ items: Incident[] }>()
+            .items.map((incident) => incident.id),
         ).toEqual(expect.arrayContaining([createdFirst.id, createdSecond.id]));
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('pages with limit and nextToken', async () => {
+      const repository = new MemoryIncidentRepository();
+      const app = await buildApp({
+        logger: false,
+        incidentRepository: repository,
+      });
+
+      try {
+        const items = ['a', 'b', 'c'].map((id, index) => ({
+          ...createIncident({
+            title: `Incident ${id}`,
+            source: 'demo-api',
+            severity: 'low' as const,
+            errorType: 'Error',
+          }),
+          createdAt: `2026-01-0${3 - index}T00:00:00.000Z`,
+          updatedAt: `2026-01-0${3 - index}T00:00:00.000Z`,
+          id: `${id}${id}${id}${id}${id}${id}${id}${id}-${id}${id}${id}${id}-4${id}${id}${id}-8${id}${id}${id}-${id}${id}${id}${id}${id}${id}${id}${id}${id}${id}${id}${id}`,
+        }));
+        for (const item of items) {
+          await repository.save(item);
+        }
+
+        const first = await app.inject({
+          method: 'GET',
+          url: '/incidents?limit=2',
+        });
+        const firstBody = first.json<{
+          items: Incident[];
+          nextToken?: string;
+        }>();
+        expect(first.statusCode).toBe(200);
+        expect(firstBody.items).toHaveLength(2);
+        expect(firstBody.nextToken).toEqual(expect.any(String));
+
+        const second = await app.inject({
+          method: 'GET',
+          url: `/incidents?limit=2&nextToken=${encodeURIComponent(firstBody.nextToken ?? '')}`,
+        });
+        const secondBody = second.json<{
+          items: Incident[];
+          nextToken?: string;
+        }>();
+        expect(second.statusCode).toBe(200);
+        expect(secondBody.items).toHaveLength(1);
+        expect(secondBody.nextToken).toBeUndefined();
+        expect(secondBody.items[0]?.id).not.toBe(firstBody.items[0]?.id);
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('rejects an invalid nextToken with 400', async () => {
+      const app = await buildApp({
+        logger: false,
+        incidentRepository: new MemoryIncidentRepository(),
+      });
+
+      try {
+        const response = await app.inject({
+          method: 'GET',
+          url: '/incidents?nextToken=not-a-token',
+        });
+        expect(response.statusCode).toBe(400);
       } finally {
         await app.close();
       }
@@ -174,13 +248,14 @@ describe('GET /incidents', () => {
   });
 
   describe('with an injected repository', () => {
-    it('invokes repository.findAll', async () => {
-      const findAll = vi.fn(() => Promise.resolve([]));
+    it('invokes repository.findPage', async () => {
+      const findPage = vi.fn(() => Promise.resolve({ items: [] }));
       const repository: IncidentRepository = {
         save: vi.fn(),
         saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
         findById: vi.fn(),
-        findAll,
+        findAll: vi.fn(),
+        findPage,
       };
 
       const app = await buildApp({
@@ -194,9 +269,10 @@ describe('GET /incidents', () => {
           url: '/incidents',
         });
 
-        expect(findAll).toHaveBeenCalledTimes(1);
+        expect(findPage).toHaveBeenCalledTimes(1);
+        expect(findPage).toHaveBeenCalledWith({ limit: 25 });
         expect(response.statusCode).toBe(200);
-        expect(response.json<Incident[]>()).toEqual([]);
+        expect(response.json<{ items: Incident[] }>()).toEqual({ items: [] });
       } finally {
         await app.close();
       }
@@ -207,8 +283,9 @@ describe('GET /incidents', () => {
         save: vi.fn(),
         saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
         findById: vi.fn(),
-        findAll: vi.fn(() =>
-          Promise.reject(new Error('Incident repository findAll failed')),
+        findAll: vi.fn(),
+        findPage: vi.fn(() =>
+          Promise.reject(new Error('Incident repository findPage failed')),
         ),
       };
 

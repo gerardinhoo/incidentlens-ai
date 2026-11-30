@@ -173,6 +173,7 @@ describe('POST /incidents repository failures', () => {
       saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
       findById: vi.fn(),
       findAll: vi.fn(),
+      findPage: vi.fn(),
     };
 
     const app = await buildApp({

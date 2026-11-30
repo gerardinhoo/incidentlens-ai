@@ -22,7 +22,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
 
   it('renders a populated incident list from GET /api/incidents', async () => {
     const fetchMock = installMockApiFetch({
-      list: () => listIncidentsFixture,
+      list: () => ({ items: listIncidentsFixture }),
     });
 
     renderWithRouter(<App />, { initialEntries: ['/incidents'] });
@@ -84,7 +84,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
     ).toHaveAttribute('href', `/incidents/${authIncidentWithAnalysis.id}`);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/incidents',
+      '/api/incidents?limit=25',
       expect.objectContaining({ method: 'GET' }),
     );
   });
@@ -92,7 +92,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
   it('opens details when the operator clicks the incident row, not only the title', async () => {
     const user = userEvent.setup();
     const fetchMock = installMockApiFetch({
-      list: () => listIncidentsFixture,
+      list: () => ({ items: listIncidentsFixture }),
       byId: (id) => {
         const found = listIncidentsFixture.find(
           (incident) => incident.id === id,
@@ -156,7 +156,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
   it('opens details when Enter is pressed on the incident row', async () => {
     const user = userEvent.setup();
     installMockApiFetch({
-      list: () => listIncidentsFixture,
+      list: () => ({ items: listIncidentsFixture }),
       byId: (id) =>
         listIncidentsFixture.find((incident) => incident.id === id) ??
         Response.json(
@@ -267,7 +267,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
 
   it('filters the list from a shareable ?status=open URL', async () => {
     installMockApiFetch({
-      list: () => listIncidentsFixture,
+      list: () => ({ items: listIncidentsFixture }),
     });
 
     renderWithRouter(<App />, {
@@ -291,7 +291,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
 
   it('shows the empty list state for GET /api/incidents → []', async () => {
     installMockApiFetch({
-      list: () => [],
+      list: () => ({ items: [] }),
     });
 
     renderWithRouter(<App />, { initialEntries: ['/incidents'] });
@@ -318,7 +318,7 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
             { status: 500 },
           );
         }
-        return listIncidentsFixture;
+        return { items: listIncidentsFixture };
       },
     });
 
@@ -337,9 +337,10 @@ describe('Frontend integration (Router → pages → API client → fetch)', () 
       }),
     ).toBeInTheDocument();
 
-    const listCallsToApi = fetchMock.mock.calls.filter(
-      (call) => call[0] === '/api/incidents',
-    );
+    const listCallsToApi = fetchMock.mock.calls.filter((call) => {
+      const url = call[0];
+      return typeof url === 'string' && url.startsWith('/api/incidents?');
+    });
     expect(listCallsToApi).toHaveLength(2);
     expect(screen.getByText('IncidentLens AI')).toBeInTheDocument();
   });

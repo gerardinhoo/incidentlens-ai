@@ -26,28 +26,46 @@ describe('incidents API client', () => {
     vi.restoreAllMocks();
   });
 
-  it('getIncidents calls GET /incidents and returns IncidentDto[]', async () => {
+  it('getIncidents calls GET /incidents with a default limit', async () => {
     const fetchMock = vi.fn(() =>
-      Promise.resolve(Response.json([sampleIncident], { status: 200 })),
+      Promise.resolve(
+        Response.json({ items: [sampleIncident] }, { status: 200 }),
+      ),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await getIncidents();
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/incidents',
+      '/api/incidents?limit=25',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(result).toEqual([sampleIncident]);
+    expect(result).toEqual({ items: [sampleIncident] });
   });
 
-  it('getIncidents returns an empty array', async () => {
+  it('getIncidents returns an empty page', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(Response.json([], { status: 200 }))),
+      vi.fn(() =>
+        Promise.resolve(Response.json({ items: [] }, { status: 200 })),
+      ),
     );
 
-    await expect(getIncidents()).resolves.toEqual([]);
+    await expect(getIncidents()).resolves.toEqual({ items: [] });
+  });
+
+  it('getIncidents forwards nextToken', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(Response.json({ items: [] }, { status: 200 })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getIncidents({ nextToken: 'abc+def' });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/incidents?limit=25&nextToken=abc%2Bdef',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 
   it('getIncidentById encodes the incident id in the path', async () => {
@@ -188,14 +206,14 @@ describe('incidents API client', () => {
   it('passes AbortSignal through getIncidents', async () => {
     const controller = new AbortController();
     const fetchMock = vi.fn(() =>
-      Promise.resolve(Response.json([], { status: 200 })),
+      Promise.resolve(Response.json({ items: [] }, { status: 200 })),
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await getIncidents(controller.signal);
+    await getIncidents({ signal: controller.signal });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/incidents',
+      '/api/incidents?limit=25',
       expect.objectContaining({ signal: controller.signal }),
     );
   });

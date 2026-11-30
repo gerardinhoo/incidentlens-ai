@@ -304,6 +304,7 @@ describe('PATCH /incidents/:id/status', () => {
         saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
         findById: vi.fn(() => Promise.resolve(investigating)),
         findAll: vi.fn(),
+        findPage: vi.fn(),
       };
 
       const app = await buildApp({
@@ -335,6 +336,7 @@ describe('PATCH /incidents/:id/status', () => {
         saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
         findById: vi.fn(() => Promise.resolve(existing)),
         findAll: vi.fn(),
+        findPage: vi.fn(),
       };
 
       const app = await buildApp({
@@ -367,6 +369,7 @@ describe('PATCH /incidents/:id/status', () => {
         saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
         findById: vi.fn(() => Promise.resolve(existing)),
         findAll: vi.fn(),
+        findPage: vi.fn(),
       };
 
       const app = await buildApp({

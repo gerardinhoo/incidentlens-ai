@@ -221,6 +221,88 @@ describe('DynamoDbIncidentRepository', () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 
+  it('findPage Queries with Limit and returns an opaque nextToken', async () => {
+    const first = {
+      ...createIncident({
+        title: 'Newest',
+        source: 'demo-api',
+        severity: 'high',
+        errorType: 'Error',
+      }),
+      status: 'open' as const,
+      createdAt: '2026-02-02T00:00:00.000Z',
+      updatedAt: '2026-02-02T00:00:00.000Z',
+    };
+    const second = {
+      ...createIncident({
+        title: 'Older',
+        source: 'demo-api',
+        severity: 'low',
+        errorType: 'Error',
+      }),
+      status: 'open' as const,
+      createdAt: '2026-02-01T00:00:00.000Z',
+      updatedAt: '2026-02-01T00:00:00.000Z',
+    };
+    send.mockImplementation((command: unknown) => {
+      const query = asQueryCommand(command);
+      expect(query.input.Limit).toBe(1);
+      if (queriedStatus(query) !== 'open') {
+        return Promise.resolve({});
+      }
+      if (query.input.ExclusiveStartKey === undefined) {
+        return Promise.resolve({ Items: [first] });
+      }
+      const startKey: unknown = query.input.ExclusiveStartKey;
+      if (
+        typeof startKey === 'object' &&
+        startKey !== null &&
+        'id' in startKey &&
+        startKey.id === first.id
+      ) {
+        return Promise.resolve({ Items: [second] });
+      }
+      return Promise.resolve({});
+    });
+
+    const page = await repository.findPage({ limit: 1 });
+
+    expect(page.items).toEqual([first]);
+    expect(page.nextToken).toEqual(expect.any(String));
+
+    send.mockClear();
+    send.mockImplementation((command: unknown) => {
+      const query = asQueryCommand(command);
+      if (queriedStatus(query) !== 'open') {
+        return Promise.resolve({});
+      }
+      const startKey: unknown = query.input.ExclusiveStartKey;
+      if (
+        typeof startKey === 'object' &&
+        startKey !== null &&
+        'id' in startKey &&
+        startKey.id === first.id
+      ) {
+        return Promise.resolve({ Items: [second] });
+      }
+      return Promise.resolve({});
+    });
+
+    expect(page.nextToken).toEqual(expect.any(String));
+    const next = await repository.findPage({
+      limit: 1,
+      nextToken: page.nextToken!,
+    });
+    expect(next.items).toEqual([second]);
+  });
+
+  it('findPage rejects a malformed nextToken without calling DynamoDB', async () => {
+    await expect(repository.findPage({ nextToken: '%%%' })).rejects.toThrow(
+      'Invalid list page token',
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('wraps DynamoDB failures without exposing AWS error details', async () => {
     send.mockRejectedValue(new Error('UnrecognizedClientException: bad key'));
 

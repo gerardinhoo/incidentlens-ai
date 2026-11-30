@@ -75,6 +75,43 @@ describe('MemoryIncidentRepository', () => {
     expect(all).toEqual([newer, older]);
   });
 
+  it('findPage returns a newest-first slice and a follow-up page', async () => {
+    const repository = new MemoryIncidentRepository();
+    const newest = {
+      ...buildIncident({ title: 'Newest' }),
+      createdAt: '2026-03-03T00:00:00.000Z',
+      updatedAt: '2026-03-03T00:00:00.000Z',
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    };
+    const middle = {
+      ...buildIncident({ title: 'Middle' }),
+      createdAt: '2026-03-02T00:00:00.000Z',
+      updatedAt: '2026-03-02T00:00:00.000Z',
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    };
+    const oldest = {
+      ...buildIncident({ title: 'Oldest' }),
+      createdAt: '2026-03-01T00:00:00.000Z',
+      updatedAt: '2026-03-01T00:00:00.000Z',
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    };
+    await repository.save(oldest);
+    await repository.save(newest);
+    await repository.save(middle);
+
+    const first = await repository.findPage({ limit: 2 });
+    expect(first.items).toEqual([newest, middle]);
+    expect(first.nextToken).toEqual(expect.any(String));
+
+    expect(first.nextToken).toEqual(expect.any(String));
+    const second = await repository.findPage({
+      limit: 2,
+      nextToken: first.nextToken!,
+    });
+    expect(second.items).toEqual([oldest]);
+    expect(second.nextToken).toBeUndefined();
+  });
+
   it('uses updatedAt then id as stable findAll tie-breakers', async () => {
     const repository = new MemoryIncidentRepository();
     const sameCreated = '2026-01-01T12:00:00.000Z';

@@ -1,6 +1,11 @@
 import type { Incident } from '../../domain/src/index.js';
 
 import type {
+  FindPageOptions,
+  IncidentListPage,
+} from './incident-list-page.js';
+import { paginateIncidentList } from './incident-list-page.js';
+import type {
   IncidentRepository,
   SaveIfAbsentResult,
 } from './incident-repository.js';
@@ -105,5 +110,10 @@ export class MemoryIncidentRepository implements IncidentRepository {
       cloneIncident(incident),
     );
     return Promise.resolve(sortIncidentsNewestFirst(incidents));
+  }
+
+  async findPage(options?: FindPageOptions): Promise<IncidentListPage> {
+    const items = await this.findAll();
+    return paginateIncidentList(items, options);
   }
 }

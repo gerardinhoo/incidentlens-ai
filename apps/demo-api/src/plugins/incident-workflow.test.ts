@@ -57,8 +57,8 @@ describe('Phase 2 incident workflow (integration)', () => {
     expect(listResponse.statusCode).toBe(200);
     expect(
       listResponse
-        .json<Incident[]>()
-        .some((incident) => incident.id === created.id),
+        .json<{ items: Incident[] }>()
+        .items.some((incident) => incident.id === created.id),
     ).toBe(true);
 
     const toInvestigating = await app.inject({

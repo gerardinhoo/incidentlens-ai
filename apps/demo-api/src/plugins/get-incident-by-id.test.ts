@@ -97,6 +97,7 @@ describe('GET /incidents/:id', () => {
         saveIfAbsent: vi.fn(() => Promise.resolve('created' as const)),
         findById,
         findAll: vi.fn(),
+        findPage: vi.fn(),
       };
 
       const app = await buildApp({
@@ -126,6 +127,7 @@ describe('GET /incidents/:id', () => {
           Promise.reject(new Error('Incident repository findById failed')),
         ),
         findAll: vi.fn(),
+        findPage: vi.fn(),
       };
 
       const app = await buildApp({

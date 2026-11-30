@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../api';
+import { ApiError, type GetIncidentsOptions } from '../api';
 import { AuthProvider } from '../auth/AuthContext';
 import { createMemoryAuthClient } from '../auth/memory-auth-client';
 import type { IncidentDto } from '../types/incident';
@@ -92,18 +92,20 @@ describe('IncidentsPage', () => {
   });
 
   it('fetches incidents on load', async () => {
-    getIncidentsMock.mockResolvedValue([]);
+    getIncidentsMock.mockResolvedValue({ items: [] });
 
     renderPage();
 
     await waitFor(() => {
       expect(getIncidentsMock).toHaveBeenCalledTimes(1);
     });
-    expect(getIncidentsMock.mock.calls[0]?.[0]).toBeInstanceOf(AbortSignal);
+    const firstCall = getIncidentsMock.mock.calls[0]?.[0] as
+      GetIncidentsOptions | undefined;
+    expect(firstCall?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('renders returned incidents with essential fields', async () => {
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -131,7 +133,7 @@ describe('IncidentsPage', () => {
   });
 
   it('renders summary metrics derived from the loaded incidents', async () => {
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -148,7 +150,7 @@ describe('IncidentsPage', () => {
   });
 
   it('links each incident to /incidents/:id', async () => {
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -170,31 +172,33 @@ describe('IncidentsPage', () => {
   });
 
   it('renders analysis indicators for completed, pending, failed, and none', async () => {
-    getIncidentsMock.mockResolvedValue([
-      {
-        ...sampleIncidents[0]!,
-        id: 'inc-completed',
-        title: 'Completed analysis incident',
-        analysis: { status: 'completed', summary: 'Done' },
-      },
-      {
-        ...sampleIncidents[0]!,
-        id: 'inc-pending',
-        title: 'Pending analysis incident',
-        analysis: { status: 'pending' },
-      },
-      {
-        ...sampleIncidents[0]!,
-        id: 'inc-failed',
-        title: 'Failed analysis incident',
-        analysis: { status: 'failed' },
-      },
-      {
-        ...sampleIncidents[0]!,
-        id: 'inc-none',
-        title: 'No analysis incident',
-      },
-    ]);
+    getIncidentsMock.mockResolvedValue({
+      items: [
+        {
+          ...sampleIncidents[0]!,
+          id: 'inc-completed',
+          title: 'Completed analysis incident',
+          analysis: { status: 'completed', summary: 'Done' },
+        },
+        {
+          ...sampleIncidents[0]!,
+          id: 'inc-pending',
+          title: 'Pending analysis incident',
+          analysis: { status: 'pending' },
+        },
+        {
+          ...sampleIncidents[0]!,
+          id: 'inc-failed',
+          title: 'Failed analysis incident',
+          analysis: { status: 'failed' },
+        },
+        {
+          ...sampleIncidents[0]!,
+          id: 'inc-none',
+          title: 'No analysis incident',
+        },
+      ],
+    });
 
     renderPage();
 
@@ -209,7 +213,7 @@ describe('IncidentsPage', () => {
   });
 
   it('shows Not analyzed when incidents have no analysis field', async () => {
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -221,7 +225,7 @@ describe('IncidentsPage', () => {
   });
 
   it('shows an empty state when there are no incidents', async () => {
-    getIncidentsMock.mockResolvedValue([]);
+    getIncidentsMock.mockResolvedValue({ items: [] });
 
     renderPage();
 
@@ -256,7 +260,7 @@ describe('IncidentsPage', () => {
   });
 
   it('filters the list from ?status=open and keeps summary counts on the full set', async () => {
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage('/incidents?status=open');
 
@@ -275,10 +279,12 @@ describe('IncidentsPage', () => {
   });
 
   it('filters the list to incidents assigned to the signed-in operator', async () => {
-    getIncidentsMock.mockResolvedValue([
-      { ...sampleIncidents[0]!, assigneeId: 'sub-me' },
-      { ...sampleIncidents[1]!, assigneeId: 'sub-other' },
-    ]);
+    getIncidentsMock.mockResolvedValue({
+      items: [
+        { ...sampleIncidents[0]!, assigneeId: 'sub-me' },
+        { ...sampleIncidents[1]!, assigneeId: 'sub-other' },
+      ],
+    });
 
     renderPage('/incidents?mine=1');
 
@@ -293,7 +299,7 @@ describe('IncidentsPage', () => {
 
   it('lets metric cards and search update the visible rows', async () => {
     const user = userEvent.setup();
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -329,10 +335,9 @@ describe('IncidentsPage', () => {
   });
 
   it('sorts newest first even when the API returns the opposite order', async () => {
-    getIncidentsMock.mockResolvedValue([
-      sampleIncidents[1]!,
-      sampleIncidents[0]!,
-    ]);
+    getIncidentsMock.mockResolvedValue({
+      items: [sampleIncidents[1]!, sampleIncidents[0]!],
+    });
 
     renderPage();
 
@@ -345,16 +350,18 @@ describe('IncidentsPage', () => {
   });
 
   it('sorts critical first when ?sort=severity', async () => {
-    getIncidentsMock.mockResolvedValue([
-      sampleIncidents[0]!,
-      {
-        ...sampleIncidents[1]!,
-        id: 'inc-1',
-        title: 'Oldest critical',
-        severity: 'critical',
-        createdAt: '2026-08-01T08:00:00.000Z',
-      },
-    ]);
+    getIncidentsMock.mockResolvedValue({
+      items: [
+        sampleIncidents[0]!,
+        {
+          ...sampleIncidents[1]!,
+          id: 'inc-1',
+          title: 'Oldest critical',
+          severity: 'critical',
+          createdAt: '2026-08-01T08:00:00.000Z',
+        },
+      ],
+    });
 
     renderPage('/incidents?sort=severity');
 
@@ -372,7 +379,7 @@ describe('IncidentsPage', () => {
   it('shows relative created time and keeps an absolute title', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-08-10T15:32:00.000Z'));
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -383,7 +390,7 @@ describe('IncidentsPage', () => {
   });
 
   it('shows a match-empty state that is distinct from no incidents', async () => {
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage('/incidents?status=resolved');
 
@@ -402,7 +409,7 @@ describe('IncidentsPage', () => {
     const user = userEvent.setup();
     getIncidentsMock
       .mockRejectedValueOnce(new ApiError(500, 'Something went wrong.'))
-      .mockResolvedValueOnce(sampleIncidents);
+      .mockResolvedValueOnce({ items: sampleIncidents });
 
     renderPage();
 
@@ -421,13 +428,15 @@ describe('IncidentsPage', () => {
   it('refreshes the list on an interval without showing loading again', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     getIncidentsMock
-      .mockResolvedValueOnce(sampleIncidents)
-      .mockResolvedValueOnce([
-        {
-          ...sampleIncidents[0]!,
-          title: 'Checkout timeouts (updated)',
-        },
-      ]);
+      .mockResolvedValueOnce({ items: sampleIncidents })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            ...sampleIncidents[0]!,
+            title: 'Checkout timeouts (updated)',
+          },
+        ],
+      });
 
     renderPage();
 
@@ -447,7 +456,7 @@ describe('IncidentsPage', () => {
 
   it('pauses list refresh while the tab is hidden and resumes when visible', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    getIncidentsMock.mockResolvedValue(sampleIncidents);
+    getIncidentsMock.mockResolvedValue({ items: sampleIncidents });
 
     renderPage();
 
@@ -470,7 +479,7 @@ describe('IncidentsPage', () => {
   it('aborts an in-flight list poll on unmount', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     getIncidentsMock
-      .mockResolvedValueOnce(sampleIncidents)
+      .mockResolvedValueOnce({ items: sampleIncidents })
       .mockReturnValueOnce(new Promise(() => undefined));
 
     const { unmount } = renderPage();
@@ -481,8 +490,43 @@ describe('IncidentsPage', () => {
     });
     expect(getIncidentsMock).toHaveBeenCalledTimes(2);
 
-    const pollSignal = getIncidentsMock.mock.calls[1]?.[0] as AbortSignal;
+    const pollCall = getIncidentsMock.mock.calls[1]?.[0] as
+      GetIncidentsOptions | undefined;
     unmount();
-    expect(pollSignal.aborted).toBe(true);
+    expect(pollCall?.signal?.aborted).toBe(true);
+  });
+
+  it('appends the next page when Load more is clicked', async () => {
+    const user = userEvent.setup();
+    getIncidentsMock
+      .mockResolvedValueOnce({
+        items: [sampleIncidents[0]!],
+        nextToken: 'page-2',
+      })
+      .mockResolvedValueOnce({
+        items: [sampleIncidents[1]!],
+      });
+
+    renderPage();
+
+    expect(
+      await screen.findByRole('link', { name: 'Checkout timeouts' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Auth latency' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+    expect(
+      await screen.findByRole('link', { name: 'Auth latency' }),
+    ).toBeInTheDocument();
+    expect(getIncidentsMock).toHaveBeenCalledTimes(2);
+    expect(getIncidentsMock.mock.calls[1]?.[0]).toMatchObject({
+      nextToken: 'page-2',
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Load more' }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -14,11 +14,13 @@ import {
   createFailingFakeIncidentNotifier,
   type IncidentNotifier,
 } from '../../../packages/notifications/src/index.js';
-import type {
-  IncidentRepository,
-  SaveIfAbsentResult,
+import {
+  MemoryIncidentRepository,
+  paginateIncidentList,
+  sortIncidentsNewestFirst,
+  type IncidentRepository,
+  type SaveIfAbsentResult,
 } from '../../../packages/repository/src/index.js';
-import { MemoryIncidentRepository } from '../../../packages/repository/src/index.js';
 
 import type { ParsedIncidentCandidate } from '../src/cloudwatch/types.js';
 import { buildAutomaticIncidentId } from '../src/incidents/build-automatic-incident-id.js';
@@ -72,6 +74,17 @@ class FailingThenSucceedingRepository implements IncidentRepository {
   findAll(): Promise<Incident[]> {
     return Promise.resolve([...this.created.values()]);
   }
+
+  findPage(
+    options?: Parameters<IncidentRepository['findPage']>[0],
+  ): ReturnType<IncidentRepository['findPage']> {
+    return Promise.resolve(
+      paginateIncidentList(
+        sortIncidentsNewestFirst([...this.created.values()]),
+        options,
+      ),
+    );
+  }
 }
 
 /**
@@ -99,6 +112,12 @@ class CreateOkSaveFailsRepository implements IncidentRepository {
 
   findAll(): Promise<Incident[]> {
     return this.memory.findAll();
+  }
+
+  findPage(
+    options?: Parameters<IncidentRepository['findPage']>[0],
+  ): ReturnType<IncidentRepository['findPage']> {
+    return this.memory.findPage(options);
   }
 }
 

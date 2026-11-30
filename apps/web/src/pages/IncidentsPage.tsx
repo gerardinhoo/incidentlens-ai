@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getIncidents } from '../api';
+import { DEFAULT_INCIDENT_LIST_LIMIT, getIncidents } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { subFromIdToken } from '../auth/decode-id-token';
 import { AnalysisBadge } from '../components/AnalysisBadge';
@@ -32,7 +32,11 @@ import styles from './IncidentsPage.module.css';
 
 type LoadState =
   | { status: 'loading' }
-  | { status: 'ready'; incidents: IncidentDto[] }
+  | {
+      status: 'ready';
+      incidents: IncidentDto[];
+      nextToken?: string;
+    }
   | { status: 'error' };
 
 function writeFilters(
@@ -92,15 +96,20 @@ function isUnmodifiedPrimaryClick(event: {
 
 async function loadIncidentList(
   signal: AbortSignal,
+  query: { nextToken?: string; limit?: number },
   handlers: {
-    onReady: (incidents: IncidentDto[]) => void;
+    onReady: (page: { items: IncidentDto[]; nextToken?: string }) => void;
     onError: () => void;
   },
 ): Promise<void> {
   try {
-    const incidents = await getIncidents(signal);
+    const page = await getIncidents({
+      signal,
+      ...(query.nextToken === undefined ? {} : { nextToken: query.nextToken }),
+      ...(query.limit === undefined ? {} : { limit: query.limit }),
+    });
     if (!signal.aborted) {
-      handlers.onReady(incidents);
+      handlers.onReady(page);
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
@@ -121,6 +130,8 @@ export function IncidentsPage() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [reloadToken, setReloadToken] = useState(0);
   const [pollToken, setPollToken] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadedCountRef = useRef(DEFAULT_INCIDENT_LIST_LIMIT);
 
   const filters = parseIncidentListFilters(searchParams);
   const sort = parseIncidentListSort(searchParams);
@@ -129,19 +140,38 @@ export function IncidentsPage() {
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: 'loading' });
-    void loadIncidentList(controller.signal, {
-      onReady: (incidents) => {
-        setState({ status: 'ready', incidents });
+    void loadIncidentList(
+      controller.signal,
+      {},
+      {
+        onReady: (page) => {
+          setState({
+            status: 'ready',
+            incidents: page.items,
+            ...(page.nextToken === undefined
+              ? {}
+              : { nextToken: page.nextToken }),
+          });
+        },
+        onError: () => {
+          setState({ status: 'error' });
+        },
       },
-      onError: () => {
-        setState({ status: 'error' });
-      },
-    });
+    );
 
     return () => {
       controller.abort();
     };
   }, [reloadToken]);
+
+  useEffect(() => {
+    if (state.status === 'ready') {
+      loadedCountRef.current = Math.max(
+        DEFAULT_INCIDENT_LIST_LIMIT,
+        state.incidents.length,
+      );
+    }
+  }, [state]);
 
   useEffect(() => {
     return startVisibilityAwarePolling(INCIDENT_POLL_INTERVAL_MS, () => {
@@ -155,14 +185,24 @@ export function IncidentsPage() {
     }
 
     const controller = new AbortController();
-    void loadIncidentList(controller.signal, {
-      onReady: (incidents) => {
-        setState({ status: 'ready', incidents });
+    void loadIncidentList(
+      controller.signal,
+      { limit: loadedCountRef.current },
+      {
+        onReady: (page) => {
+          setState({
+            status: 'ready',
+            incidents: page.items,
+            ...(page.nextToken === undefined
+              ? {}
+              : { nextToken: page.nextToken }),
+          });
+        },
+        onError: () => {
+          /* Keep the last successful list on a background refresh failure. */
+        },
       },
-      onError: () => {
-        /* Keep the last successful list on a background refresh failure. */
-      },
-    });
+    );
 
     return () => {
       controller.abort();
@@ -219,6 +259,44 @@ export function IncidentsPage() {
       params.set(INCIDENT_LIST_SORT_PARAM, nextSort);
     }
     setSearchParams(params, { replace: true });
+  }
+
+  function loadMore() {
+    if (
+      state.status !== 'ready' ||
+      state.nextToken === undefined ||
+      loadingMore
+    ) {
+      return;
+    }
+
+    const token = state.nextToken;
+    const existing = state.incidents;
+    setLoadingMore(true);
+    const controller = new AbortController();
+    void loadIncidentList(
+      controller.signal,
+      { nextToken: token },
+      {
+        onReady: (page) => {
+          const seen = new Set(existing.map((incident) => incident.id));
+          const appended = page.items.filter(
+            (incident) => !seen.has(incident.id),
+          );
+          setState({
+            status: 'ready',
+            incidents: [...existing, ...appended],
+            ...(page.nextToken === undefined
+              ? {}
+              : { nextToken: page.nextToken }),
+          });
+          setLoadingMore(false);
+        },
+        onError: () => {
+          setLoadingMore(false);
+        },
+      },
+    );
   }
 
   return (
@@ -560,6 +638,21 @@ export function IncidentsPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : null}
+
+      {state.status === 'ready' && state.nextToken !== undefined ? (
+        <div className={styles.loadMoreWrap}>
+          <button
+            type="button"
+            className={styles.loadMore}
+            disabled={loadingMore}
+            onClick={() => {
+              loadMore();
+            }}
+          >
+            {loadingMore ? 'Loading more…' : 'Load more'}
+          </button>
         </div>
       ) : null}
     </section>

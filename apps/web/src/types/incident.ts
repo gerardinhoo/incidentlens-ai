@@ -48,6 +48,12 @@ export interface IncidentDto {
   updatedAt: string;
 }
 
+/** GET /incidents page (US-051). */
+export interface IncidentListDto {
+  items: IncidentDto[];
+  nextToken?: string;
+}
+
 /**
  * Body for POST /incidents (client-supplied fields only).
  */

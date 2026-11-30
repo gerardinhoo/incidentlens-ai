@@ -14,8 +14,10 @@ export {
 } from './http-client';
 export {
   createIncident,
+  DEFAULT_INCIDENT_LIST_LIMIT,
   getIncidentById,
   getIncidents,
   updateIncidentAssignee,
   updateIncidentStatus,
+  type GetIncidentsOptions,
 } from './incidents';
