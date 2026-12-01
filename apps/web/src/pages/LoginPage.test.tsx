@@ -42,6 +42,51 @@ describe('LoginPage', () => {
     );
   });
 
+  it('toggles password visibility without changing the value', async () => {
+    const user = userEvent.setup();
+    const authClient = createMemoryAuthClient({ signedIn: false });
+
+    renderWithRouter(<App />, {
+      initialEntries: ['/login'],
+      authClient,
+    });
+
+    const password = screen.getByLabelText('Password');
+    await user.type(password, 'correct-password');
+    expect(password).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('correct-password');
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('presents the polished public login copy', () => {
+    renderWithRouter(<App />, {
+      initialEntries: ['/login'],
+      authClient: createMemoryAuthClient({ signedIn: false }),
+    });
+
+    expect(
+      screen.getByText(
+        'AI-assisted incident detection, investigation, and management.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Powered by AWS and Amazon Bedrock.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Secure operator access · Invitation only'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'IncidentLens AI · Serverless Incident Management Platform',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('prompts for a new password when Cognito requires it', async () => {
     const user = userEvent.setup();
     const authClient = createMemoryAuthClient({
