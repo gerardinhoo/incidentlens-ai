@@ -116,6 +116,13 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-5);
+  background:
+    radial-gradient(
+      120% 80% at 50% 0%,
+      #f4f7fb 0%,
+      var(--color-background) 55%,
+      #e8edf2 100%
+    );
 }
 
 @media (max-width: 640px) {
