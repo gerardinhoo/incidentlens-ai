@@ -16,6 +16,7 @@ import {
   loadProcessorConfig,
   resetProcessorConfigCache,
 } from '../src/config.js';
+import { processorNotifierLabel } from '../src/notifications/create-processor-notifier.js';
 import {
   classifyEventType,
   handleProcessorInvocation,
@@ -647,5 +648,35 @@ describe('loadProcessorConfig', () => {
     expect(config.publicUiBaseUrl).toBe(
       'https://d111111abcdef8.cloudfront.net',
     );
+  });
+
+  it('accepts optional SLACK_WEBHOOK_URL', () => {
+    const config = loadProcessorConfig({
+      SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T000/B000/XXX',
+    });
+    expect(config.slackWebhookUrl).toBe(
+      'https://hooks.slack.com/services/T000/B000/XXX',
+    );
+  });
+
+  it('labels sns+slack when a webhook is configured', () => {
+    expect(
+      processorNotifierLabel(
+        loadProcessorConfig({
+          INCIDENT_NOTIFIER: 'sns',
+          SNS_INCIDENT_TOPIC_ARN:
+            'arn:aws:sns:us-east-1:123456789012:incidentlens-dev-incidents',
+          SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T000/B000/XXX',
+        }),
+      ),
+    ).toBe('sns+slack');
+    expect(
+      processorNotifierLabel(
+        loadProcessorConfig({
+          INCIDENT_NOTIFIER: 'none',
+          SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T000/B000/XXX',
+        }),
+      ),
+    ).toBe('slack');
   });
 });

@@ -31,6 +31,10 @@ incident_notifier = "sns"
 # Do not commit a personal address — set in local terraform.tfvars or CI input.
 # notification_email = "ops@example.com"
 
+# Optional Slack Incoming Webhook (US-061). High/critical only, same as email.
+# Set in local terraform.tfvars — never commit the URL.
+# slack_webhook_url = "https://hooks.slack.com/services/..."
+
 # Shared/dev CORS is CloudFront-only (US-012). Local Vite talks to Fastify via
 # the /api proxy, so it does not need API Gateway CORS. For a personal stack
 # that points the SPA at api_invoke_url from the browser, uncomment:

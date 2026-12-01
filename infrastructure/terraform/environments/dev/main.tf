@@ -37,6 +37,9 @@ locals {
     [module.frontend.frontend_url],
   ))
 
+  # Slack Incoming Webhook (US-061). Empty unless set in gitignored tfvars.
+  slack_webhook_url = var.slack_webhook_url == null ? "" : trimspace(var.slack_webhook_url)
+
   # Built by `npm run build:lambda` before terraform plan/apply.
   # Tests may override via var.lambda_package_source_dir / processor_package_source_dir.
   lambda_package_dir = coalesce(
@@ -205,20 +208,25 @@ module "processor_lambda" {
   reserved_concurrent_executions = local.worker_reserved_concurrent_executions
   tags                           = local.common_tags
 
-  environment_variables = {
-    NODE_ENV                 = var.lambda_node_env
-    SERVICE_NAME             = "incidentlens-processor"
-    LOG_LEVEL                = var.lambda_log_level
-    INCIDENT_REPOSITORY      = "dynamodb"
-    DYNAMODB_INCIDENTS_TABLE = module.dynamodb.table_name
-    # Analyzer selection — default fake so deploy does not enable live AI path.
-    INCIDENT_ANALYZER = var.incident_analyzer
-    BEDROCK_MODEL_ID  = var.bedrock_model_id
-    # SCRUM-41 — SNS notifications after create + enrichment.
-    INCIDENT_NOTIFIER      = var.incident_notifier
-    SNS_INCIDENT_TOPIC_ARN = module.sns_incidents.topic_arn
-    PUBLIC_UI_BASE_URL     = module.frontend.frontend_url
-  }
+  environment_variables = merge(
+    {
+      NODE_ENV                 = var.lambda_node_env
+      SERVICE_NAME             = "incidentlens-processor"
+      LOG_LEVEL                = var.lambda_log_level
+      INCIDENT_REPOSITORY      = "dynamodb"
+      DYNAMODB_INCIDENTS_TABLE = module.dynamodb.table_name
+      # Analyzer selection — default fake so deploy does not enable live AI path.
+      INCIDENT_ANALYZER = var.incident_analyzer
+      BEDROCK_MODEL_ID  = var.bedrock_model_id
+      # SCRUM-41 — SNS notifications after create + enrichment.
+      INCIDENT_NOTIFIER      = var.incident_notifier
+      SNS_INCIDENT_TOPIC_ARN = module.sns_incidents.topic_arn
+      PUBLIC_UI_BASE_URL     = module.frontend.frontend_url
+    },
+    local.slack_webhook_url == "" ? {} : {
+      SLACK_WEBHOOK_URL = local.slack_webhook_url
+    },
+  )
 
   depends_on = [
     module.cloudwatch,

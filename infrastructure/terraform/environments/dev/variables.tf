@@ -140,3 +140,11 @@ variable "notification_email" {
   default     = null
   nullable    = true
 }
+
+variable "slack_webhook_url" {
+  description = "Optional Slack Incoming Webhook URL for high/critical incidents. Set only in gitignored terraform.tfvars. Never commit."
+  type        = string
+  default     = null
+  nullable    = true
+  sensitive   = true
+}

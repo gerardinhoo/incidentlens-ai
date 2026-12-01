@@ -29,13 +29,16 @@ interface IncidentNotifier {
 Implementations:
 
 - `SnsIncidentNotifier` — `PublishCommand` to a configured topic ARN
+- `SlackIncidentNotifier` — Incoming Webhook when `SLACK_WEBHOOK_URL` is set
+- `FanOutIncidentNotifier` — SNS (or fake) plus Slack
 - `FakeIncidentNotifier` — tests / local
 - `NoopIncidentNotifier` — `INCIDENT_NOTIFIER=none`
 
 Factory: `createIncidentNotifier` / `getProcessorNotifier`.
 
-Modes: `fake` | `sns` | `none`. Deployed dev uses `sns`. There is **no silent
-fallback** from SNS to fake when publish fails.
+Modes: `fake` | `sns` | `none`. Deployed dev uses `sns`. Optional Slack is
+additive via `SLACK_WEBHOOK_URL` (not a fourth INCIDENT_NOTIFIER mode). There
+is **no silent fallback** from SNS to fake when publish fails.
 
 ## Allow-listed input
 

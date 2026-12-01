@@ -19,7 +19,10 @@ import {
   type IncidentPersistenceSummary,
 } from './incidents/persist-incident-candidates.js';
 import { createInvocationLogger } from './logger.js';
-import { getProcessorNotifier } from './notifications/create-processor-notifier.js';
+import {
+  getProcessorNotifier,
+  processorNotifierLabel,
+} from './notifications/create-processor-notifier.js';
 import { parseSqsCandidateBody } from './sqs/parse-sqs-candidate.js';
 import type { ProcessorEventType, ProcessorResult } from './types.js';
 
@@ -195,7 +198,7 @@ export async function handleProcessorInvocation(
         notifier,
         log,
         analyzerName: config.incidentAnalyzer,
-        notifierName: config.incidentNotifier,
+        notifierName: processorNotifierLabel(config),
       },
     );
 
@@ -333,7 +336,7 @@ async function handleSqsInvocation(
     notifier: input.notifier,
     log: input.log,
     analyzerName: input.config.incidentAnalyzer,
-    notifierName: input.config.incidentNotifier,
+    notifierName: processorNotifierLabel(input.config),
   };
 
   const persistence = emptyPersistenceSummary();
