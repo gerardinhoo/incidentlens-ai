@@ -2,6 +2,8 @@ import type { IncidentNotifier } from '../../../../packages/notifications/src/in
 
 import type { ProcessorConfig } from '../config.js';
 import { createIncidentNotifier } from './create-incident-notifier.js';
+import { FanOutIncidentNotifier } from './fan-out-incident-notifier.js';
+import { SlackIncidentNotifier } from './slack-incident-notifier.js';
 
 let cachedNotifier: IncidentNotifier | undefined;
 
@@ -47,13 +49,48 @@ export function resolveProcessorNotifierConfig(config: ProcessorConfig):
   return resolved;
 }
 
+/** Safe log label: sns, fake, none, slack, or sns+slack. */
+export function processorNotifierLabel(config: ProcessorConfig): string {
+  const slack = config.slackWebhookUrl !== undefined;
+  if (slack && config.incidentNotifier === 'none') {
+    return 'slack';
+  }
+  if (slack) {
+    return `${config.incidentNotifier}+slack`;
+  }
+  return config.incidentNotifier;
+}
+
+function withOptionalSlack(
+  primary: IncidentNotifier,
+  config: ProcessorConfig,
+): IncidentNotifier {
+  const webhookUrl = config.slackWebhookUrl;
+  if (webhookUrl === undefined) {
+    return primary;
+  }
+
+  const slackOptions: ConstructorParameters<typeof SlackIncidentNotifier>[0] = {
+    webhookUrl,
+  };
+  if (config.publicUiBaseUrl !== undefined) {
+    slackOptions.publicUiBaseUrl = config.publicUiBaseUrl;
+  }
+  const slack = new SlackIncidentNotifier(slackOptions);
+  if (config.incidentNotifier === 'none') {
+    return slack;
+  }
+  return new FanOutIncidentNotifier([primary, slack]);
+}
+
 /** Cold-start cached notifier for Lambda composition. */
 export function getProcessorNotifier(
   config: ProcessorConfig,
 ): IncidentNotifier {
   if (!cachedNotifier) {
-    cachedNotifier = createIncidentNotifier(
-      resolveProcessorNotifierConfig(config),
+    cachedNotifier = withOptionalSlack(
+      createIncidentNotifier(resolveProcessorNotifierConfig(config)),
+      config,
     );
   }
   return cachedNotifier;

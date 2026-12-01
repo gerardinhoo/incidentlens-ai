@@ -625,6 +625,16 @@ run "module_wiring_and_outputs" {
   }
 
   assert {
+    condition     = !contains(keys(module.processor_lambda.environment_variables), "SLACK_WEBHOOK_URL")
+    error_message = "Default processor env must omit SLACK_WEBHOOK_URL until set in tfvars"
+  }
+
+  assert {
+    condition     = !contains(keys(module.lambda.environment_variables), "SLACK_WEBHOOK_URL")
+    error_message = "API Lambda must not receive SLACK_WEBHOOK_URL"
+  }
+
+  assert {
     condition     = !contains(keys(module.lambda.environment_variables), "INCIDENT_NOTIFIER")
     error_message = "API Lambda must not receive INCIDENT_NOTIFIER"
   }

@@ -9,6 +9,8 @@
    ```hcl
    incident_notifier  = "sns"
    notification_email = "your-team@example.com"
+   # Optional Slack Incoming Webhook (never commit):
+   # slack_webhook_url = "https://hooks.slack.com/services/..."
    ```
 
 3. Do **not** commit a personal email into source or a public tfvars file.
@@ -55,16 +57,17 @@ Disable in CI with repository variable `ENABLE_INCIDENT_NOTIFICATION_VERIFY=fals
 
 ## Troubleshooting
 
-| Symptom                     | Likely cause / action                                      |
-| --------------------------- | ---------------------------------------------------------- |
-| PendingConfirmation         | Confirm the SNS email subscription                         |
-| No email received           | Unconfirmed sub, spam folder, or severity not eligible     |
-| AccessDenied on Publish     | Processor role missing `sns:Publish` on exact topic ARN    |
-| Wrong topic ARN             | Check `SNS_INCIDENT_TOPIC_ARN` on processor Lambda         |
-| Email has no console link   | Check `PUBLIC_UI_BASE_URL` on the processor Lambda         |
-| notificationsSent remains 0 | Check logs: skipped severity, notifier=`none`, or failures |
-| Severity not eligible       | Only high/critical notify (low/medium skip)                |
-| Duplicate event skipped     | Expected — redelivery must not re-notify                   |
+| Symptom                     | Likely cause / action                                        |
+| --------------------------- | ------------------------------------------------------------ |
+| PendingConfirmation         | Confirm the SNS email subscription                           |
+| No email received           | Unconfirmed sub, spam folder, or severity not eligible       |
+| AccessDenied on Publish     | Processor role missing `sns:Publish` on exact topic ARN      |
+| Wrong topic ARN             | Check `SNS_INCIDENT_TOPIC_ARN` on processor Lambda           |
+| Email has no console link   | Check `PUBLIC_UI_BASE_URL` on the processor Lambda           |
+| No Slack message            | `SLACK_WEBHOOK_URL` unset, invalid, or severity not eligible |
+| notificationsSent remains 0 | Check logs: skipped severity, notifier=`none`, or failures   |
+| Severity not eligible       | Only high/critical notify (low/medium skip)                  |
+| Duplicate event skipped     | Expected — redelivery must not re-notify                     |
 
 ## Manual non-production SNS failure check
 
@@ -74,8 +77,7 @@ Do **not** break IAM/model config in default CI. Locally, inject
 ## Limitations
 
 - No application-level notification retries beyond SNS managed behavior
-- No DLQ / SQS / Slack / SMS
-- No delivery tracking or acknowledgement workflow
+- Slack Incoming Webhook is optional; no PagerDuty, SMS, or delivery tracking
 
 ## Cost
 

@@ -20,6 +20,8 @@ export interface ProcessorConfig {
   snsIncidentTopicArn?: string;
   /** Public SPA origin (CloudFront). Optional; emails omit the console link when unset. */
   publicUiBaseUrl?: string;
+  /** Slack Incoming Webhook URL. Optional; never required for the public stack. */
+  slackWebhookUrl?: string;
 }
 
 const ALLOWED_LOG_LEVELS = new Set([
@@ -132,6 +134,11 @@ export function loadProcessorConfig(
   const publicUiBaseUrl = readOptional(env, 'PUBLIC_UI_BASE_URL');
   if (publicUiBaseUrl) {
     config.publicUiBaseUrl = publicUiBaseUrl;
+  }
+
+  const slackWebhookUrl = readOptional(env, 'SLACK_WEBHOOK_URL');
+  if (slackWebhookUrl) {
+    config.slackWebhookUrl = slackWebhookUrl;
   }
 
   return config;
