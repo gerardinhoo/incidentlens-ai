@@ -70,6 +70,13 @@ inline. It does **not** grant `AdministratorAccess`, `iam:*`, or broad
 | IAM             | Exact API + processor execution roles + `PassRole` to Lambda only                       |
 | API Gateway     | Account API Gateway HTTP API ARNs in the target region                                  |
 
+### SNS CMK alias
+
+`kms:CreateAlias` must be allowed on both `alias/incidentlens-dev-incidents`
+and `key/*`. The key id is allocated during the app apply, so it cannot be
+pinned in this policy. Re-apply this bootstrap stack locally after that
+statement changes, then re-run the failed Deploy Dev job.
+
 ### SCRUM-41 / SCRUM-42 note
 
 After SNS was added to the app stack, CI plan failed with

@@ -449,6 +449,7 @@ jobs:
           echo "api_invoke_url=$URL" >> "$GITHUB_OUTPUT"
           echo "lambda_function_name=$(terraform output -raw lambda_function_name)" >> "$GITHUB_OUTPUT"
           echo "processor_lambda_function_name=$(terraform output -raw processor_lambda_function_name)" >> "$GITHUB_OUTPUT"
+          echo "ingest_lambda_function_name=$(terraform output -raw ingest_lambda_function_name)" >> "$GITHUB_OUTPUT"
           echo "incidents_table_name=$(terraform output -raw incidents_table_name)" >> "$GITHUB_OUTPUT"
           echo "api_id=$(terraform output -raw api_id)" >> "$GITHUB_OUTPUT"
           echo "lambda_log_group_name=$(terraform output -raw lambda_log_group_name)" >> "$GITHUB_OUTPUT"
@@ -466,6 +467,7 @@ jobs:
           AWS_REGION: ${{ vars.AWS_REGION }}
           LAMBDA_FUNCTION_NAME: ${{ steps.outputs.outputs.lambda_function_name }}
           PROCESSOR_FUNCTION_NAME: ${{ steps.outputs.outputs.processor_lambda_function_name }}
+          INGEST_FUNCTION_NAME: ${{ steps.outputs.outputs.ingest_lambda_function_name }}
           API_ID: ${{ steps.outputs.outputs.api_id }}
           DYNAMODB_TABLE_NAME: ${{ steps.outputs.outputs.incidents_table_name }}
           LAMBDA_LOG_GROUP: ${{ steps.outputs.outputs.lambda_log_group_name }}

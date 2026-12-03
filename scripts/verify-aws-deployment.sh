@@ -6,6 +6,8 @@
 #   AWS_REGION
 #   LAMBDA_FUNCTION_NAME (default: incidentlens-dev-api)
 #   PROCESSOR_FUNCTION_NAME (default: incidentlens-dev-processor)
+#   INGEST_FUNCTION_NAME (default: incidentlens-dev-ingest)
+#   CANDIDATES_QUEUE_NAME (default: incidentlens-dev-incident-candidates)
 #   API_ID or API_NAME (default name: incidentlens-dev-http-api)
 #   DYNAMODB_TABLE_NAME (default: incidentlens-dev-incidents)
 #   LAMBDA_LOG_GROUP (default: /aws/lambda/<api-function>)
@@ -26,6 +28,9 @@ REPORT="${OUT_DIR}/aws-verify-status.json"
 AWS_REGION="${AWS_REGION:-us-east-1}"
 LAMBDA_FUNCTION_NAME="${LAMBDA_FUNCTION_NAME:-incidentlens-dev-api}"
 PROCESSOR_FUNCTION_NAME="${PROCESSOR_FUNCTION_NAME:-incidentlens-dev-processor}"
+INGEST_FUNCTION_NAME="${INGEST_FUNCTION_NAME:-incidentlens-dev-ingest}"
+CANDIDATES_QUEUE_NAME="${CANDIDATES_QUEUE_NAME:-incidentlens-dev-incident-candidates}"
+INGEST_LOG_GROUP="${INGEST_LOG_GROUP:-/aws/lambda/${INGEST_FUNCTION_NAME}}"
 API_NAME="${API_NAME:-incidentlens-dev-http-api}"
 API_ID="${API_ID:-}"
 DYNAMODB_TABLE_NAME="${DYNAMODB_TABLE_NAME:-incidentlens-dev-incidents}"
@@ -272,25 +277,56 @@ else
   fi
 fi
 
-# No SQS/Kinesis-style event source mappings (subscription filter is separate)
-ESM_COUNT="$(aws lambda list-event-source-mappings \
-  --function-name "${PROCESSOR_FUNCTION_NAME}" \
-  --query 'length(EventSourceMappings)' --output text 2>/dev/null || echo error)"
-if [[ "${ESM_COUNT}" == "0" ]]; then
-  record "processor_no_event_source" "PASS" "no event source mappings"
-elif [[ "${ESM_COUNT}" == "error" ]]; then
-  record "processor_no_event_source" "FAIL" "could not list event source mappings"
+# Worker consumes the candidates queue. Ingest is invoked by the log subscription.
+if ESM_JSON="$(aws lambda list-event-source-mappings \
+  --function-name "${PROCESSOR_FUNCTION_NAME}" --output json 2>/dev/null)"; then
+  python3 - "${ESM_JSON}" "${CANDIDATES_QUEUE_NAME}" "${OUT_DIR}/processor-event-source.sanitized.json" <<'PY'
+import json, sys
+raw = json.loads(sys.argv[1])
+queue = sys.argv[2]
+out_path = sys.argv[3]
+mappings = raw.get("EventSourceMappings") or []
+safe = []
+ok = False
+for mapping in mappings:
+    arn = mapping.get("EventSourceArn") or ""
+    safe.append({
+        "State": mapping.get("State"),
+        "BatchSize": mapping.get("BatchSize"),
+        "EventSourceArn": arn,
+        "FunctionResponseTypes": mapping.get("FunctionResponseTypes") or [],
+    })
+    queue_name = arn.rsplit(":", 1)[-1]
+    if (
+        len(mappings) == 1
+        and queue_name == queue
+        and mapping.get("State") == "Enabled"
+        and "ReportBatchItemFailures" in (mapping.get("FunctionResponseTypes") or [])
+    ):
+        ok = True
+json.dump({"count": len(safe), "mappings": safe}, open(out_path, "w"), indent=2)
+open("/tmp/il_esm_ok", "w").write("1" if ok else "0")
+open("/tmp/il_esm_count", "w").write(str(len(mappings)))
+PY
+  ESM_OK="$(cat /tmp/il_esm_ok 2>/dev/null || echo 0)"
+  ESM_COUNT="$(cat /tmp/il_esm_count 2>/dev/null || echo error)"
+  rm -f /tmp/il_esm_ok /tmp/il_esm_count
+  if [[ "${ESM_OK}" == "1" ]]; then
+    record "processor_sqs_event_source" "PASS" "one enabled mapping for ${CANDIDATES_QUEUE_NAME}"
+  else
+    record "processor_sqs_event_source" "FAIL" "count=${ESM_COUNT} queue=${CANDIDATES_QUEUE_NAME}"
+  fi
 else
-  record "processor_no_event_source" "FAIL" "found ${ESM_COUNT} mapping(s)"
+  record "processor_sqs_event_source" "FAIL" "could not list event source mappings"
 fi
 
 EXPECTED_SUB_FILTER_NAME="${EXPECTED_SUB_FILTER_NAME:-incidentlens-dev-api-incident-candidate}"
 EXPECTED_FILTER_SNIPPET="${EXPECTED_FILTER_SNIPPET:-incident_candidate}"
 
-# API log group must have exactly one subscription to the processor
+# API log group must have exactly one subscription to ingest (not the worker).
 if SUB_JSON="$(aws logs describe-subscription-filters \
   --log-group-name "${LAMBDA_LOG_GROUP}" --output json 2>/dev/null)"; then
-  python3 - "${SUB_JSON}" "${PROCESSOR_FUNCTION_NAME}" "${EXPECTED_SUB_FILTER_NAME}" "${EXPECTED_FILTER_SNIPPET}" "${OUT_DIR}/api-subscription.sanitized.json" <<'PY' || true
+  python3 - "${SUB_JSON}" "${INGEST_FUNCTION_NAME}" "${EXPECTED_SUB_FILTER_NAME}" "${EXPECTED_FILTER_SNIPPET}" "${OUT_DIR}/api-subscription.sanitized.json" <<'PY' || true
 import json, sys
 raw = json.loads(sys.argv[1])
 processor = sys.argv[2]
@@ -321,7 +357,7 @@ PY
   SUB_OK="$(cat /tmp/il_sub_ok 2>/dev/null || echo 0)"
   rm -f /tmp/il_sub_count /tmp/il_sub_ok
   if [[ "${SUB_COUNT}" == "1" && "${SUB_OK}" == "1" ]]; then
-    record "api_log_subscription" "PASS" "filter→processor with ${EXPECTED_FILTER_SNIPPET}"
+    record "api_log_subscription" "PASS" "filter→ingest with ${EXPECTED_FILTER_SNIPPET}"
   elif [[ "${SUB_COUNT}" == "error" ]]; then
     record "api_log_subscription" "FAIL" "could not parse subscription filters"
   else
@@ -343,8 +379,9 @@ else
   record "processor_no_subscription" "FAIL" "found ${PROC_SUB_COUNT} filter(s) on processor logs"
 fi
 
-# Processor resource policy must allow regional CloudWatch Logs invoke, scoped to API log group
-if POLICY_JSON="$(aws lambda get-policy --function-name "${PROCESSOR_FUNCTION_NAME}" --output json 2>/dev/null)"; then
+# Ingest resource policy must allow regional CloudWatch Logs invoke, scoped to the API log group.
+# The worker has no resource policy; SQS invokes it through the event source mapping.
+if POLICY_JSON="$(aws lambda get-policy --function-name "${INGEST_FUNCTION_NAME}" --output json 2>/dev/null)"; then
   python3 - "${POLICY_JSON}" "${AWS_REGION}" "${LAMBDA_LOG_GROUP}" "${OUT_DIR}/processor-policy.sanitized.json" <<'PY'
 import json, sys
 wrapper = json.loads(sys.argv[1])
@@ -381,12 +418,12 @@ PY
   POLICY_OK="$(cat /tmp/il_policy_ok 2>/dev/null || echo 0)"
   rm -f /tmp/il_policy_ok
   if [[ "${POLICY_OK}" == "1" ]]; then
-    record "processor_cw_logs_permission" "PASS" "logs.${AWS_REGION}.amazonaws.com scoped to API log group"
+    record "ingest_cw_logs_permission" "PASS" "logs.${AWS_REGION}.amazonaws.com scoped to API log group"
   else
-    record "processor_cw_logs_permission" "FAIL" "missing scoped CloudWatch Logs invoke permission"
+    record "ingest_cw_logs_permission" "FAIL" "missing scoped CloudWatch Logs invoke permission"
   fi
 else
-  record "processor_cw_logs_permission" "FAIL" "could not read processor Lambda policy"
+  record "ingest_cw_logs_permission" "FAIL" "could not read ingest Lambda policy"
 fi
 
 # No account-level destination policy check beyond describe (read-only sniffs)
