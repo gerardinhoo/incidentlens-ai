@@ -399,6 +399,20 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
     resources = ["*"]
   }
 
+  # TagResource on a function ARN does not cover the mapping ARN.
+  statement {
+    sid    = "LambdaEventSourceMappingTags"
+    effect = "Allow"
+    actions = [
+      "lambda:TagResource",
+      "lambda:UntagResource",
+      "lambda:ListTags",
+    ]
+    resources = [
+      "arn:${local.partition}:lambda:${var.aws_region}:${local.account_id}:event-source-mapping:*",
+    ]
+  }
+
   # List/Get layer / account settings style reads often require "*".
   statement {
     sid    = "LambdaListDescribe"
@@ -586,6 +600,9 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
     ]
     resources = [
       "arn:${local.partition}:kms:${var.aws_region}:${local.account_id}:alias/${local.incidents_topic_name}",
+      # CreateAlias is authorized against the alias and the target key.
+      # The key id does not exist until the app stack creates it.
+      "arn:${local.partition}:kms:${var.aws_region}:${local.account_id}:key/*",
     ]
   }
 
