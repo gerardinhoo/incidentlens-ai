@@ -548,10 +548,13 @@ jobs:
         run: ./scripts/smoke-test-deployment.sh
 
       # One controlled /test-error + DynamoDB assert + deterministic idempotency replay.
-      # Replaces separate subscription-only smoke for post-apply write proof (SCRUM-36).
+      # Off unless ENABLE_INCIDENT_PIPELINE_VERIFY=true. The shared API keeps
+      # /test-error disabled and JWT-protected, so an anonymous call returns 401.
       - name: Sprint 4 pipeline integration
         id: pipeline_integration
-        if: steps.decide.outputs.apply == 'true' || steps.decide.outputs.pipeline_only == 'true'
+        if: >
+          (steps.decide.outputs.apply == 'true' || steps.decide.outputs.pipeline_only == 'true') &&
+          vars.ENABLE_INCIDENT_PIPELINE_VERIFY == 'true'
         working-directory: ${{ github.workspace }}
         env:
           API_URL: ${{ steps.outputs.outputs.api_invoke_url }}
@@ -570,15 +573,13 @@ jobs:
         run: ./scripts/verify-incident-pipeline.sh
 
       # Sprint 5 consolidated AI pipeline (one /test-error + Lambda duplicate replay).
-      # Composes config verify + enrichment + SNS counters. No inbox automation.
-      # Disable with repository variable ENABLE_SPRINT5_AI_PIPELINE_VERIFY=false.
-      # Standalone scripts remain: verify-ai-incident-enrichment.sh,
-      # verify-incident-notification.sh (manual / optional).
+      # Off unless ENABLE_SPRINT5_AI_PIPELINE_VERIFY=true. Same 401 as Sprint 4
+      # while /test-error stays disabled on the shared API.
       - name: Sprint 5 AI incident pipeline verification
         id: sprint5_ai_pipeline
         if: >
           (steps.decide.outputs.apply == 'true' || steps.decide.outputs.pipeline_only == 'true') &&
-          vars.ENABLE_SPRINT5_AI_PIPELINE_VERIFY != 'false'
+          vars.ENABLE_SPRINT5_AI_PIPELINE_VERIFY == 'true'
         working-directory: ${{ github.workspace }}
         env:
           API_URL: ${{ steps.outputs.outputs.api_invoke_url }}
