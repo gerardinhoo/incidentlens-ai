@@ -1,9 +1,9 @@
 # Automated incident pipeline (historical Sprint 4 snapshot)
 
 > **Historical document.** Captures the persistence-focused pipeline before
-> Bedrock enrichment and SNS notifications were added. For the current
-> end-to-end architecture (DynamoDB → Bedrock → SNS), see
-> [overview.md](./overview.md) and [ai-assisted-incident-pipeline.md](./ai-assisted-incident-pipeline.md).
+> Bedrock enrichment, SNS, and the ingest/SQS split. The flow below shows
+> CloudWatch invoking the processor directly. That is not the current design.
+> See [overview.md](./overview.md).
 
 End-to-end architecture from controlled API failure through idempotent DynamoDB
 persistence at the Sprint 4 milestone.

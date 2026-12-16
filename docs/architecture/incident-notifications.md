@@ -36,9 +36,12 @@ Implementations:
 
 Factory: `createIncidentNotifier` / `getProcessorNotifier`.
 
-Modes: `fake` | `sns` | `none`. Deployed dev uses `sns`. Optional Slack is
-additive via `SLACK_WEBHOOK_URL` (not a fourth INCIDENT_NOTIFIER mode). There
-is **no silent fallback** from SNS to fake when publish fails.
+Modes: `fake` | `sns` | `none`. Deployed dev uses `sns` when that variable is
+set. Optional Slack is additive via `SLACK_WEBHOOK_URL` (not a fourth
+INCIDENT_NOTIFIER mode). The processor posts to the webhook itself.
+Slack is **not** an SNS subscription and does not receive messages by riding
+the SNS topic. There is **no silent fallback** from SNS to fake when publish
+fails.
 
 ## Allow-listed input
 
@@ -112,7 +115,8 @@ include the full email body — only `incidentId`, severity, notifier, outcome.
 - Optional email subscription via `notification_email` (not hardcoded)
 - Processor IAM: `sns:Publish` on the exact topic ARN only
 - API Lambda: no SNS permission
-- No SQS, DLQ, FIFO, SMS, Slack
+- No SNS FIFO and no SMS
+- Slack, when configured, is a separate HTTPS post from the processor
 
 ## Cost
 

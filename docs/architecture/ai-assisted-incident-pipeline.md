@@ -1,7 +1,8 @@
-# AI-assisted incident pipeline (Phase 5 / Sprint 5)
+# AI-assisted incident pipeline
 
 > **Authoritative end-to-end architecture:** [overview.md](./overview.md).  
-> This document focuses on the AI enrichment / notification sequence and failure isolation.
+> This document focuses on enrichment, notification, and failure isolation.
+> The sequence below matches the current ingest → SQS → processor path.
 
 ## Sequence
 
@@ -9,13 +10,15 @@
 Application Error
   → CloudWatch Logs (incident_candidate)
   → Subscription filter
+  → Ingest Lambda (enqueue only)
+  → SQS candidates
   → Processor Lambda
   → Map + deterministic ID
   → DynamoDB saveIfAbsent
-  → IncidentAnalyzer (Bedrock)
+  → IncidentAnalyzer (Bedrock only when INCIDENT_ANALYZER=bedrock; otherwise fake)
   → Persist analysis (completed | failed)
-  → IncidentNotifier (SNS) if high/critical
-  → Email subscriber (after ConfirmSubscription)
+  → IncidentNotifier (SNS email) if high/critical
+  → optional Slack Incoming Webhook from the processor (not an SNS subscription)
 ```
 
 ## Reliability ordering
@@ -59,7 +62,9 @@ Notify only `high` and `critical`. Threshold may become configurable later.
 
 ## Limitations
 
-- No SQS / DLQ / EventBridge retry worker
-- No PagerDuty / Slack / SMS
-- No autonomous remediation
-- Dev environment only
+- Bedrock is configuration-dependent. Example stacks default the analyzer to fake.
+- Slack is optional and is a direct webhook, not an SNS subscription.
+- No PagerDuty or SMS.
+- No autonomous remediation.
+- Dev environment only. SQS, a DLQ, and partial batch failure are implemented;
+  see [overview.md](./overview.md).

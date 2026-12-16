@@ -1,8 +1,8 @@
 # CloudWatch Logs → processor subscription (historical delivery story)
 
-> **Historical document.** Describes the initial subscription/delivery milestone
-> (envelope recognition only). The processor now parses candidates, persists
-> incidents, calls Bedrock, and may publish SNS. Current overview:
+> **Historical document.** Describes the initial subscription milestone, when
+> CloudWatch invoked the processor directly. The current filter destination is
+> the **ingest** Lambda, which only enqueues to SQS. See
 > [overview.md](./overview.md).
 
 Connects **deliberate incident-candidate** application logs from the API Lambda
