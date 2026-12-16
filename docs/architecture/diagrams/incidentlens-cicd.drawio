@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" agent="PORT-402" version="22.1.0" type="device">
+<mxfile host="app.diagrams.net" agent="IncidentLens" version="22.1.0" type="device">
   <diagram id="36fdeb07" name="IncidentLens CI/CD">
     <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="640" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <mxCell id="3" value="IncidentLens AI — CI/CD Architecture (verified PORT-401)" style="text;html=1;align=left;fontSize=18;fontStyle=1;fontColor=#232F3E;" vertex="1" parent="1">
+        <mxCell id="3" value="IncidentLens AI — CI/CD Architecture" style="text;html=1;align=left;fontSize=18;fontStyle=1;fontColor=#232F3E;" vertex="1" parent="1">
           <mxGeometry x="40" y="20" width="640" height="30" as="geometry"/>
         </mxCell>
         <mxCell id="4" value="Separate PR validation from deployment · OIDC temporary credentials · No automated rollback represented" style="text;html=1;align=left;fontSize=11;fontColor=#5A6B7D;" vertex="1" parent="1">

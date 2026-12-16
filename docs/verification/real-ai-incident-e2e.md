@@ -1,4 +1,10 @@
-# SCRUM-54 — Real AI incident end-to-end verification
+# Real AI incident end-to-end verification
+
+> **Historical verification record.** The path below is CloudWatch invoking the
+> processor directly. The current design inserts an ingest Lambda and SQS
+> before the processor. See
+> [the architecture overview](../architecture/overview.md). This file is kept
+> as evidence of an earlier deployed run, not as the current diagram.
 
 ## Purpose
 

@@ -1,109 +1,120 @@
 # IncidentLens AI — Architecture Overview
 
-**Status:** Authoritative architecture overview for the deployed portfolio/demo stack.  
-Focused subsystem docs live beside this file; prefer this document for end-to-end context.
+**Status:** Current architecture for the dev stack described by this repository.
+Prefer this document, the Terraform under `infrastructure/terraform/`, and the
+application handlers when an older note disagrees.
 
-## Request path (frontend + API)
+## Request path
 
 ```text
 Browser (React SPA)
   → CloudFront (HTTPS)
       → private S3 (OAC)          # static assets
   → API Gateway HTTP API
-      → Lambda (Fastify demo API)
-          → DynamoDB (read/update incidents)
+      → JWT authorizer (Cognito), except GET /health and CORS preflight
+      → API Lambda (Fastify)
+          → DynamoDB (read and update incidents)
 ```
 
-CORS allowlists the CloudFront origin on the shared stack (localhost only via personal tfvars).
-Production frontend builds bake `VITE_API_BASE_URL` to the API Gateway base URL.
+The signed-in operator calls the API with a Cognito ID token. Production
+frontend builds bake `VITE_API_BASE_URL` to the API Gateway base URL. CORS
+allowlists the CloudFront origin on the shared stack.
 
-## Incident detection path
+## Incident path
 
 ```text
-Application ERROR / 5XX path emits structured log
-  (optional controlled GET /test-error when ENABLE_TEST_ERROR_ENDPOINT=true)
-  → API Lambda structured log (eventType = incident_candidate)
+API Lambda writes a structured log
+  eventType = incident_candidate
   → CloudWatch Logs
-  → Subscription filter
-  → Processor Lambda
-```
-
-Detection matches **`incident_candidate`** JSON fields — not a generic scrape of
-all ERROR/CRITICAL log lines.
-
-## AI enrichment, persistence, notification
-
-```text
-Processor Lambda
-  → validate / map candidate
-  → DynamoDB saveIfAbsent (system of record first)
-  → Amazon Bedrock (summary, possible cause, recommended actions)
+  → subscription filter
+  → Ingest Lambda          # parse and SQS SendMessage only
+  → SQS candidates queue
+  → Processor Lambda       # event source mapping, partial batch failure
+  → DynamoDB saveIfAbsent
+  → optional Bedrock Converse
   → DynamoDB analysis update (completed | failed)
-  → SNS publish (high/critical only)
+  → SNS email if severity is high or critical
+  → optional Slack Incoming Webhook from the processor (not via SNS)
 ```
 
-Reliability ordering: **persist → enrich → notify**. AI and SNS failures must not
-roll back a persisted incident. Duplicate CloudWatch deliveries are idempotent
-(no re-analyze / re-notify).
+Detection matches **`incident_candidate`** JSON fields. It does not scrape
+every ERROR or CRITICAL line.
 
-## Diagram
+Messages that exceed the queue redrive threshold go to the candidate DLQ.
+CloudWatch alarms on API errors, processor errors, and DLQ depth publish to
+the same SNS topic used for incident email.
 
-```mermaid
-flowchart TB
-  subgraph clients [Clients]
-    Browser[React SPA]
-    Curl[HTTP client]
-  end
+## Engineering decisions
 
-  subgraph edge [Edge]
-    CF[CloudFront]
-    S3Web[Private S3 frontend bucket]
-    APIGW[API Gateway HTTP API]
-  end
+| Decision                              | Why                                                                                                                                                |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ingest is separate from the processor | A CloudWatch subscription retry enqueues the candidate. It does not start another Bedrock call.                                                    |
+| SQS between ingest and the processor  | The worker can fail, retry, and redrive without blocking log delivery.                                                                             |
+| DLQ and `ReportBatchItemFailures`     | Failed records retry. Successful records in the same batch are not replayed. Repeated failure lands on the DLQ instead of retrying forever.        |
+| Persist first                         | `saveIfAbsent` writes the incident before enrichment. AI and notification failures leave the record in place.                                      |
+| Deterministic incident ids            | The same source event maps to the same id. A duplicate conditional put skips analysis and notification.                                            |
+| Optional Bedrock                      | `INCIDENT_ANALYZER=bedrock` calls Converse. The example configuration uses `fake`, so an idle stack does not invoke the model. Output is advisory. |
+| Severity-based notification           | Only high and critical incidents notify. Low and medium stay in the console.                                                                       |
+| Status GSI                            | `status-createdAt-index` serves the queue by status. The list API does not scan the table for that view.                                           |
+| Cognito JWT at API Gateway            | The HTTP API authorizer is the trust boundary for incident routes. The console has no public sign-up.                                              |
+| GitHub OIDC                           | Actions assumes the deploy role with short-lived credentials. The workflow does not store AWS access keys.                                         |
+| Metric alarms                         | API errors, processor errors, and a non-empty DLQ raise alarms to SNS.                                                                             |
 
-  subgraph compute [Compute]
-    API[API Lambda Fastify]
-    PROC[Processor Lambda]
-  end
+## AI behavior
 
-  subgraph data [Data and AI]
-    CW[CloudWatch Logs]
-    DDB[(DynamoDB incidents)]
-    BR[Amazon Bedrock]
-    SNS[SNS topic]
-  end
+When the analyzer is `bedrock`, the processor sends an allow-listed set of
+fields (service, severity, error type, and optional status, route, environment,
+and a safe message). The model returns JSON that is validated into `summary`,
+`possibleCause`, and `recommendedActions`.
 
-  Browser --> CF --> S3Web
-  Browser --> APIGW
-  Curl --> APIGW
-  APIGW --> API
-  API --> DDB
-  API --> CW
-  CW -->|subscription filter| PROC
-  PROC --> DDB
-  PROC --> BR
-  PROC --> SNS
-```
+Those fields are investigation hints for an engineer to verify. They are not a
+confirmed root cause and not a remediation plan the system executes.
 
-## CI/CD and IaC
+If the call or the validation fails, analysis status becomes `failed`. The
+incident remains. High and critical notifications can still go out with a
+factual note that analysis was unavailable.
 
-- **Terraform:** `infrastructure/terraform/` — app stack (`environments/dev`) plus separate bootstrap (remote state + GitHub OIDC role).
-- **GitHub Actions:** `.github/workflows/deploy-dev.yml` — PR validation without AWS mutation; `main` uses OIDC for plan/apply (gated), frontend S3 sync, CloudFront invalidation, and smoke verification.
+## Operator console
+
+The SPA lists and updates incidents through the API:
+
+- filter, search, and sort in the browser on the loaded page
+- status query and cursor pagination against DynamoDB
+- assign an owner
+- record who changed status, and show that history on the detail page
+- poll while analysis is pending
+
+## CI/CD
+
+- **Terraform:** `infrastructure/terraform/` — application stack
+  (`environments/dev`) and a bootstrap stack (remote state and the GitHub OIDC role).
+- **GitHub Actions:** `.github/workflows/deploy-dev.yml` — pull requests validate
+  without changing AWS. `main` uses OIDC for plan and a gated apply, frontend
+  S3 sync, CloudFront invalidation, and smoke verification.
+- Rollback is operational (redeploy a prior artifact or commit). There is no
+  automated rollback job.
+
+Diagrams: [diagrams/README.md](./diagrams/README.md).
 
 ## Observability
 
-- Structured JSON logs (Pino) with `requestId` / `incidentId`
-- CloudWatch log groups for API Lambda, processor Lambda, and API Gateway access logs (retention configured in Terraform)
-- Manual CloudWatch Insights queries; metric alarms intentionally deferred (see production-readiness review)
+- Structured JSON logs (Pino) with `requestId` and `incidentId`
+- The browser sends an `x-request-id` for the page load so console API calls
+  can be found in CloudWatch
+- Log groups for the API Lambda, ingest Lambda, processor Lambda, and API
+  Gateway access logs
+- Metric alarms for API errors, processor errors, and DLQ depth
 
 ## Related documents
 
-| Topic                   | Document                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| AI pipeline details     | [ai-assisted-incident-pipeline.md](./ai-assisted-incident-pipeline.md)                             |
-| Frontend hosting        | [frontend-aws-hosting.md](./frontend-aws-hosting.md)                                               |
-| Bedrock / analysis      | [bedrock-integration.md](./bedrock-integration.md), [incident-analysis.md](./incident-analysis.md) |
-| Notifications           | [incident-notifications.md](./incident-notifications.md)                                           |
-| CloudWatch subscription | [cloudwatch-subscription.md](./cloudwatch-subscription.md)                                         |
-| Production readiness    | [../reviews/production-readiness-review.md](../reviews/production-readiness-review.md)             |
-| E2E verification        | [../verification/real-ai-incident-e2e.md](../verification/real-ai-incident-e2e.md)                 |
+| Topic                | Document                                                               |
+| -------------------- | ---------------------------------------------------------------------- |
+| Diagrams             | [diagrams/README.md](./diagrams/README.md)                             |
+| Notifications        | [incident-notifications.md](./incident-notifications.md)               |
+| AI failure isolation | [ai-assisted-incident-pipeline.md](./ai-assisted-incident-pipeline.md) |
+| Frontend hosting     | [frontend-aws-hosting.md](./frontend-aws-hosting.md)                   |
+| Bedrock              | [bedrock-integration.md](./bedrock-integration.md)                     |
+
+Historical pipeline notes that describe CloudWatch invoking the processor
+directly, or that predate SQS, are marked historical in those files. Do not
+treat them as the current design.
